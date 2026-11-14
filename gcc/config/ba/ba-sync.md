@@ -31,7 +31,7 @@
 	   UNSPECV_COMPARE_AND_SWAP))
      (clobber (reg:CC CC_FLAG))
      (clobber (match_scratch:SI 4 ""))])]
-  ""
+  "TARGET_HARD_ATOMICS"
 {
   rtx addr = force_reg (SImode, XEXP (operands[1], 0));
   operands[1] = replace_equiv_address (operands[1], addr);
@@ -47,7 +47,7 @@
 	 UNSPECV_COMPARE_AND_SWAP))
    (clobber (reg:CC CC_FLAG))
    (clobber (match_scratch:SI 4 "=&r"))]
-  ""
+  "TARGET_HARD_ATOMICS"
   "b.mov\t%4,%2\;b.cmpxchg\t%4,%3,%1\;b.cmov\t%0,%4,%2")
 
 (define_expand "sync_compare_and_swap_ccsi"
@@ -66,7 +66,7 @@
 	      UNSPECV_COMPARE_AND_SWAP)
 	    (match_dup 2)))
      (clobber (match_scratch:SI 5 ""))])]
-  ""
+  "TARGET_HARD_ATOMICS"
 {
   rtx addr = force_reg (SImode, XEXP (operands[1], 0));
   operands[1] = replace_equiv_address (operands[1], addr);
@@ -92,7 +92,7 @@
 	    UNSPECV_COMPARE_AND_SWAP)
 	  (match_dup 2)))
    (clobber (match_scratch:SI 4 "=&r"))]
-  ""
+  "TARGET_HARD_ATOMICS"
   "b.mov\t%4,%2\;b.cmpxchg\t%4,%3,%1\;b.cmov\t%0,%4,%2")
 
 (define_insn "*sync_compare_and_swap_cconlysi"
@@ -105,7 +105,7 @@
 	    UNSPECV_COMPARE_AND_SWAP)
 	  (match_dup 2)))
    (clobber (match_scratch:SI 0 "=r"))]
-  ""
+  "TARGET_HARD_ATOMICS"
   "b.cmpxchg\t%0,%3,%1")
 
 (define_expand "sync_new_addsi"
@@ -117,7 +117,7 @@
 	  (unspec_volatile:SI
 	    [(plus:SI (match_dup 1) (match_dup 2))]
 	   UNSPECV_SYNC_NEW_OP))])]
-  ""
+  "TARGET_HARD_ATOMICS"
 {
   rtx addr = force_reg (SImode, XEXP (operands[1], 0));
   operands[1] = replace_equiv_address (operands[1], addr);
@@ -131,5 +131,5 @@
 	(unspec_volatile:SI
 	  [(plus:SI (mem:SI (match_dup 1)) (match_dup 2))]
 	 UNSPECV_SYNC_NEW_OP))]
-  ""
+  "TARGET_HARD_ATOMICS"
   "b.aadd  \t%0,%2,%1")

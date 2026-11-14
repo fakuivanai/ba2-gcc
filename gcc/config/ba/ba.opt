@@ -52,6 +52,10 @@ mhard-mul
 Target Mask(HARD_MUL)
 Generate hardware multiplication instruction
 
+mhard-atomics
+Target Mask(HARD_ATOMICS)
+Generate optional hardware compare-and-swap and atomic-add instructions
+
 mmulhu
 Target Mask(MULHU)
 Generate hardware unsigned high multiplication instruction

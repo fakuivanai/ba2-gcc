@@ -18,6 +18,11 @@
     "url": "https://github.com/GravisZro/BA2-toolchain/raw/077e3c7483dd3af8f4f5a27af5700afdc5211348/binutils-2.22-ba-r33675.tar.xz",
     "sha256": "5d974fa86b83f0b00eea5301c1126f8a6aa98015b8b1db62966a672df332f9e0",
     "relaxation_source_sha256": "54fe636527dd874c63c313909ef19e2191b1bb230467bf515ed0f91f06b23dad",
-    "patched_relaxation_source_sha256": "37856f04e2b81804140c8e61da75e1c4666fb6b7aeeb8babdd0f7f9dd754d8b8"
+    "patched_relaxation_source_sha256": "ae52ab47029033d64f902e065c674a8f38f2550e5dc4da6971ca71a3e26658a8",
+    "merge_patched_relaxation_source_sha256": "37856f04e2b81804140c8e61da75e1c4666fb6b7aeeb8babdd0f7f9dd754d8b8",
+    "relaxation_header_sha256": "0470c7eb3764712f29fad34a4ec035bcd045020eeb68fcb7add0cd4dd6d1fd37",
+    "patched_relaxation_header_sha256": "c765e25310dbd6b8fd96b206dbefa1c94c96bab91f3e442b2e5701551e2994b7",
+    "merge_patch_sha256": "b90dfe625dbc275eeed5f623f809186b850aaaab58a3f8c19f00d7881f97ec41",
+    "eh_frame_patch_sha256": "13386100179a21af24de51bb04c19660907976ec9be77f8c23a1a705ef89fb08"
   }
 }

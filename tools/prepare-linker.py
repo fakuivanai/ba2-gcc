@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the pinned vendor binutils source and apply the merge-relaxation fix."""
+"""Verify pinned vendor binutils source and apply the two relaxation fixes."""
 import argparse
 import hashlib
 import json
@@ -27,13 +27,28 @@ if actual != specification['sha256']:
 source = directory / specification['source_directory']
 if not source.exists():
     subprocess.run(['tar', '-xf', str(archive.resolve()), '-C', str(directory)], check=True)
-patch = repository / 'patches/binutils-merge-relax.patch'
 target = source / 'bfd/elfxx-ba.c'
-actual = hashlib.sha256(target.read_bytes()).hexdigest()
-if actual == specification['relaxation_source_sha256']:
-    subprocess.run(['patch', '--batch', '-p1', '-i', str(patch)], cwd=source, check=True)
-elif actual != specification['patched_relaxation_source_sha256']:
-    raise SystemExit('Refusing to patch an unexpected bfd/elfxx-ba.c')
-if hashlib.sha256(target.read_bytes()).hexdigest() != specification['patched_relaxation_source_sha256']:
-    raise SystemExit('Patched linker source has an unexpected hash')
+header = source / 'bfd/elfxx-ba.h'
+def source_pair():
+    return tuple(hashlib.sha256(path.read_bytes()).hexdigest() for path in [target, header])
+
+original = (specification['relaxation_source_sha256'], specification['relaxation_header_sha256'])
+merged = (specification['merge_patched_relaxation_source_sha256'], original[1])
+corrected = (specification['patched_relaxation_source_sha256'], specification['patched_relaxation_header_sha256'])
+if source_pair() not in [original, merged, corrected]:
+    raise SystemExit('Refusing to patch unexpected bfd/elfxx-ba.c or bfd/elfxx-ba.h')
+for filename, key, before, after in [
+    ('binutils-merge-relax.patch', 'merge_patch_sha256', original, merged),
+    ('binutils-eh-frame-relax.patch', 'eh_frame_patch_sha256', merged, corrected),
+]:
+    patch = repository / 'patches' / filename
+    if hashlib.sha256(patch.read_bytes()).hexdigest() != specification[key]:
+        raise SystemExit('Unexpected linker patch hash: ' + filename)
+    if source_pair() == before:
+        subprocess.run(['patch', '--dry-run', '--batch', '-p1', '-i', str(patch)], cwd=source, check=True)
+        subprocess.run(['patch', '--batch', '-p1', '-i', str(patch)], cwd=source, check=True)
+        if source_pair() != after:
+            raise SystemExit('Patched linker source/header pair has an unexpected hash')
+if source_pair() != corrected:
+    raise SystemExit('Linker source is not at the complete pinned correction')
 print(source)

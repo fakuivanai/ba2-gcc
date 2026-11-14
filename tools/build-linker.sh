@@ -17,7 +17,9 @@ import sys
 repository, source, build, installation = map(Path, sys.argv[1:])
 specification = json.loads((repository / 'sources.json').read_text())['binutils_origin']
 actual = hashlib.sha256((source / 'bfd/elfxx-ba.c').read_bytes()).hexdigest()
-if actual != specification['patched_relaxation_source_sha256']:
+header = hashlib.sha256((source / 'bfd/elfxx-ba.h').read_bytes()).hexdigest()
+if (actual != specification['patched_relaxation_source_sha256']
+    or header != specification['patched_relaxation_header_sha256']):
     raise SystemExit('Prepare the pinned, patched linker source before building it')
 configuration = dict(source=str(source), installation=str(installation),
     cflags='-O1 -g0 -std=gnu89', target='ba-elf')

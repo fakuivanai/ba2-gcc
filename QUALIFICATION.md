@@ -3,7 +3,9 @@
 The C/C++ compilers, JN51xx libgcc and matching freestanding libstdc++/libsupc++
 built from the pinned GCC source. The installed prefix passes the original ABI
 and code-generation probes in this repository. The original build results below
-predate the later simulator campaigns. No silicon execution has been performed.
+predate the later simulator campaigns. Those campaigns execute in software.
+Separately bounded physical controls are described below; firmware-wide hardware
+qualification remains outstanding.
 
 ## Static checks
 
@@ -80,11 +82,91 @@ The source, target frontend and runtime component hashes remained unchanged.
 This is comparison with the earlier modern-compiler fixtures, not legacy
 protected-prefix byte identity or silicon qualification.
 
+## Later compiler and runtime controls
+
+The full compiler-test baseline completed eight C/C++/stack-alignment source
+groups with 29,492 actual simulator invocations. Historical component outcomes
+are 71,509 PASS, 68 FAIL, 125 UNRESOLVED, 1,890 UNSUPPORTED and 131 XFAIL.
+Explicit old-C source-group replacement removes one partial compilation PASS,
+producing 71,508 consolidated PASS rows. These are outcome rows, not program
+counts, and the retained failures are not relabelled by later controls.
+
+Old C selected 1,337 primary candidates, of which 1,331 produced outcomes and six
+were excluded by original versioned `.x` scripts. New C selected 1,809 candidates,
+with 1,808 outcome-bearing sources and one original `.x` exclusion. Earlier
+250-million-step and later 750-million-step C budgets remain separate, with
+180-second leased execution limits. Unsupported tests, expected failures, hosted
+filesystem/signal requirements and invalid target source preconditions remain
+distinct from compiler or instruction failures.
+
+A finite defined trampoline control exposed the inherited hidden-r15 hazard with
+both old and modern compilers in the software model. Separate finite controls
+on a JN5169 also returned the wrong result for both compilers, with normal helper
+completion and correct inputs. This bounded evidence concerns that callback
+shape, not the full software campaign or firmware behavior. The caller mitigation
+passes ten focused software programs with C/C++ slim LTO, register/stack/variadic
+arguments, wide returns, exception unwinding and genuine ordinary old/new object
+calls. Independent RTL/disassembly/CFI review confirms r15 saves/restores and
+call-site unwind information. Otherwise-r15-unused indirect callers grow by
+14 bytes each, with unchanged maximum CFA offset; direct and ABI1 controls stay
+unchanged. Asynchronous epilogue unwinding is outside these controls.
+
+The fresh combined compiler passes ten atomic capability/option-precedence cases,
+eight matching-version slim-LTO links, eight exact bidirectional 15.1/15.2
+rejections and two native C/C++ links. The JN default advertises no word CAS,
+reports integer/pointer lock-free level 1 and false always-lock-free constants,
+and emits no optional CAS/add instructions. The runtime missing-provider control
+fails specifically for the real word RMW helpers, with ordinary CRT/libraries
+present. Fourteen fresh runtime archive/CRT files contain native code, no optional
+CAS/add instructions, no LTO sections and no atomic/sync helper symbol references.
+
+A separate final-compiler regression regenerated eight fixed Csmith seeds with
+unchanged portable-aligned options. All sources and ILP32 host O0/O2 checksum
+oracles match the original baseline. All 96 old/new × O0/Os/O2 × native/slim-LTO
+comparisons pass. The 859 installed compiler/runtime components are unchanged
+before and after this bounded regression.
+
+The new finite runtime-service fixture covers terminate/new_handler registration,
+once-only static initialization, and exception_ptr capture/copy/rethrow/destruction.
+Native passes. Its first slim-LTO link exposed the second BFD defect and trapped
+in the unwinder; the valid saved assembly and pre-link object remain retained.
+Relinking that unchanged saved-LTRANS native object with the EH-corrected linker
+exits successfully, as does the unchanged native counterpart. The same exact
+source also passes slim LTO under the earlier compiler/configuration.
+
+Final ordinary-driver C and C++ native/slim-LTO programs all exit zero, and both
+native/slim-LTO runtime-service variants exit zero on the published software
+model in compiler profile. Verbose frontend identities match the preserved
+compiler, and the default linker resolves to the owned EH-corrected executable
+without linker-selection overrides.
+
+All four final frozen firmware builds pass the existing runtime/startup,
+scheduler ownership, RAM/stack, protected-prefix linkage and 2,048-byte reserve
+guards. Source base `54b6606a11bfa8af50d4fcb3f1630f866550540e`, its reviewed
+integration, SDK, ETL, feature settings, version/date and public test key remain
+unchanged. All 1,667 source inventory entries match the earlier fixtures, and
+all 862 installed prefix inventory entries remain unchanged after the builds.
+
+| Board | Application LTO | Body bytes | Free bytes |
+| --- | --- | ---: | ---: |
+| contact | Off | 252,896 | 7,552 |
+| pir | Off | 256,144 | 4,304 |
+| contact | On | 246,896 | 13,552 |
+| pir | On | 249,696 | 10,752 |
+
+Vendor disassembly finds zero optional CAS/AADD instructions in the four final
+linked instruction sections. Compared with the earlier modern fixtures, native
+images are 16 bytes smaller and LTO images are 32 bytes larger. These builds
+include the later compiler/runtime corrections and have separate hashes; the
+byte-identity result for the earlier linker-only stage remains historical.
+No firmware boot or deployment is claimed by these build checks.
+
 ## Remaining execution qualification
 
-Relocatable links and assembly review do not execute calling conventions or
-instruction semantics. Target tests must cover both mixed-object directions,
-arithmetic/runtime helpers, preserved registers and stack alignment. Interrupts,
-radio/SDK calls, retained sleep, protected-prefix behavior and update compatibility
-still require bench qualification. These results support a development compiler
-and complete firmware builds; they do not establish deployment readiness.
+Selected mixed-object, arithmetic/runtime, preserved-register, stack-alignment
+and callback controls have executed in the software model as recorded above.
+The bounded physical helper observations cover only their specific instruction
+and callback shapes. Broader ABI/instruction coverage, interrupts, radio/SDK
+calls, retained sleep, protected-prefix behavior and update compatibility still
+require bench qualification. These results support a development compiler and
+complete firmware builds; they do not establish deployment readiness.

@@ -4563,11 +4563,22 @@ ba_expand_call (rtx retval, rtx addr, rtx memargs, bool sibcall)
     clo_use[plels++] = gen_rtx_CLOBBER (VOIDmode,
 					gen_rtx_REG (Pmode, LINK_REGNUM));
 
+  rtx_insn *call_insn;
   if (plels > 1)
-    emit_call_insn (gen_rtx_PARALLEL (VOIDmode,
-				      gen_rtvec_v (plels, clo_use)));
+    call_insn = emit_call_insn (gen_rtx_PARALLEL (VOIDmode,
+					  gen_rtvec_v (plels, clo_use)));
   else
-    emit_call_insn (clo_use[0]);
+    call_insn = emit_call_insn (clo_use[0]);
+
+  /* An indirect call may enter a nested-function trampoline that writes the
+     static-chain register before branching to its target.  If that register
+     is call-saved, expose the write on this call without changing the ordinary
+     ABI.  The explicit hard-register definition also makes the enclosing
+     function preserve its incoming value through the normal frame machinery.  */
+  if (!sibcall && REG_P (XEXP (addr, 0))
+      && !call_used_regs[STATIC_CHAIN_REGNUM])
+    clobber_reg (&CALL_INSN_FUNCTION_USAGE (call_insn),
+		 gen_rtx_REG (Pmode, STATIC_CHAIN_REGNUM));
 }
 
 #ifndef USE_HIDDEN_LINKONCE

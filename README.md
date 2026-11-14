@@ -34,7 +34,8 @@ installations. `CFLAGS` and `CXXFLAGS` control the host compiler build.
 The complete command builds and installs the C and C++ compilers, a JN51xx
 GCC runtime, and matching freestanding C++ headers, libstdc++ and libsupc++.
 It also downloads the pinned vendor binutils source and builds its linker with
-the merge-section relaxation correction in `patches/binutils-merge-relax.patch`.
+the merge-section correction in `patches/binutils-merge-relax.patch` and the
+exception-frame correction in `patches/binutils-eh-frame-relax.patch`.
 The linker is installed before GCC configure, so the compiler binds the repaired
 executable. An existing GCC build that binds a different linker is refused.
 Use fresh build and installation directories when upgrading from the earlier
@@ -81,6 +82,79 @@ python3 tools/check-merge-relax.py --vendor "$VENDOR_TOOLCHAIN" \
 The shared worker prefix belongs to the simulator's compiler-test campaigns.
 It is a JSON argument array for a worker wrapper ending in `--`. These checks
 execute small software-model programs, without peripheral or hardware access.
+
+The vendor linker also kept synthetic exception-frame address-range fields at
+their original offsets while preceding call-frame instructions shrank. A later
+range write could overwrite the next FDE's augmentation length and corrupt
+exception unwinding. The second patch records each field's fragment and offset,
+then writes at its final location. It leaves ordinary DIFF relocations unchanged.
+The source preparation verifies both C/header hashes and applies the two patches
+in order. It accepts original, first-patch-only or fully corrected inputs and
+refuses other source combinations.
+
+```sh
+python3 tools/check-eh-frame-relax.py \
+    --assembler "$VENDOR_TOOLCHAIN/bin/ba-elf-as" \
+    --baseline-linker "$VENDOR_TOOLCHAIN/bin/ba-elf-ld" \
+    --linker "$BUILD_ROOT/install/bin/ba-elf-ld" \
+    --worker-prefix "$WORKER_PREFIX_JSON" --output "$BUILD_ROOT/eh-field-checks"
+```
+
+The two-FDE fixture checks valid pre-link data, the original corruption, corrected
+final ranges, LSDA pointers, CFA advances, an ordinary DIFF value and repeatable
+links. It runs no target code. The separate runtime controls exercise actual
+exception unwinding in the software model.
+
+## Optional atomics and LTO compatibility
+
+`-mhard-atomics` enables the optional word CAS and atomic-add instructions.
+Generic ba21/ba22/ba25 configurations retain their enabled defaults. The JN51xx
+development configuration defaults to `-mno-hard-atomics`. A bounded JN5169
+probe faulted on its first CAS instruction. A separate bounded atomic-add probe
+also faulted with illegal-instruction cause 7. Both observations concern one
+JN5169 runtime environment. The default-off policy does not establish capability
+for every device in the family. Explicit opt-in remains available.
+
+With the gate off, CAS/add/exchange RMW operations use real software helper
+references. This installation has no software provider for those word RMW
+helpers, so such programs fail to link. Ordinary aligned atomic loads/stores
+can still use ordinary instructions. The matching single-threaded C++ runtime
+uses its existing non-atomic handler and exception-refcount paths. Rebuild
+libgcc, CRT objects, C++ archives and headers with the new compiler.
+
+The new target option changes the serialized target-flag layout. BA LTO now
+uses format 15.2, and older BA GCC 15 inputs use 15.1. Cross-version links are
+rejected in both directions before decoding incompatible options/constants.
+Rebuild all earlier modern GCC 15 slim/fat objects and archives, caches and
+application LTO inputs. Native old SDK objects retain the explicit native-only
+boundary described below. Other GCC targets retain their upstream LTO version.
+Use fresh compiler source, host build, runtime build and installation directories
+for this change.
+
+```sh
+python3 tools/check-target-capabilities.py \
+    --new "$BUILD_ROOT/install" --previous "$PREVIOUS_GCC15_PREFIX" \
+    --tools "$VENDOR_TOOLCHAIN/bin" --worker-prefix "$WORKER_PREFIX_JSON" \
+    --output "$BUILD_ROOT/capability-checks"
+```
+
+See `tests/target-capabilities/README.md` for the early compiler-only checks and
+the separate missing-provider link control after runtime installation.
+
+## Indirect callbacks
+
+The 16-register ABI uses the call-saved r15 as the static chain. A nested-function
+trampoline changes it before entering the nested body. Newly compiled indirect
+callers now model that hidden write explicitly, allowing the allocator and normal
+frame/CFI machinery to preserve their live values and incoming r15. Direct calls,
+other register conventions and the existing indirect sibling-call prohibition
+remain unchanged.
+
+This mitigation protects newly compiled callers. An already compiled legacy SDK
+or library caller receiving a nested-function trampoline still has the inherited
+hazard. Ordinary mixed old/new calls remain a separate ABI check.
+`tests/callbacks/README.md` documents the finite defined reproduction, argument,
+unwind, mixed-call and frame controls, plus native/slim-LTO runtime-service tests.
 
 ## Firmware integration
 

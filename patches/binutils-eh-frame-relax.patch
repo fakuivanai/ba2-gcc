@@ -1,0 +1,42 @@
+--- a/bfd/elfxx-ba.h
++++ b/bfd/elfxx-ba.h
+@@ -75,6 +75,10 @@
+ 
+ struct ba_diff_reloc {
+   Elf_Internal_Rela *irel;
++  /* Synthetic EH relocations are not in the input relocation array.
++     Track their write location through preceding fragment changes.  */
++  struct ba_frag *write_frag;
++  unsigned int write_frag_off;
+   struct ba_frag *add_sym;
+   unsigned int add_sym_off;
+   struct ba_frag *sub_sym;
+--- a/bfd/elfxx-ba.c
++++ b/bfd/elfxx-ba.c
+@@ -3353,6 +3353,15 @@
+ 
+   sd->frags = bfd_realloc (sd->frags, (sd->n_frags + 1) * sizeof (sd->frags));
+   sd->frags[sd->n_frags] = NULL;
++
++  /* Real relocations are moved by relax_fix_local_relocs.  The
++     synthetic range relocations need the same location tracking.  */
++  for (i = 0; i < sd->n_diff_relocs; i++)
++    {
++      diff = &sd->diff_relocs[i];
++      diff->write_frag = find_addr_frag (sd, diff->irel->r_offset);
++      diff->write_frag_off = diff->irel->r_offset - diff->write_frag->addr;
++    }
+ 
+   return TRUE;
+ }
+@@ -5789,6 +5798,10 @@
+   diff_reloc_end = diff_reloc + sd->n_diff_relocs;
+   for (; diff_reloc < diff_reloc_end; diff_reloc++)
+     {
++      if (sec->sec_info_type == ELF_INFO_TYPE_EH_FRAME)
++        diff_reloc->irel->r_offset = (diff_reloc->write_frag->addr
++                                      + diff_reloc->write_frag_off);
++
+       amount = diff_reloc->add_sym->addr + diff_reloc->add_sym_off;
+       amount -= diff_reloc->sub_sym->addr + diff_reloc->sub_sym_off;
+       amount = do_diff_addend (abfd, diff_reloc->irel, amount);

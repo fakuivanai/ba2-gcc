@@ -45,6 +45,9 @@ extern int ba_redzone_size;
 #define TARGET_DEFAULT				\
   (MASK_SIBCALL)
 
+/* Reject incompatible BA LTO option streams before decoding them. */
+#define TARGET_LTO_MINOR_VERSION 2
+
 /* Target CPU builtins */
 #define TARGET_CPU_CPP_BUILTINS()				\
   do								\

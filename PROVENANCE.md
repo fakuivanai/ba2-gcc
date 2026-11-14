@@ -19,8 +19,11 @@ SDK and tools separately under their applicable licenses.
 
 The linker correction uses the same repository's pinned
 `binutils-2.22-ba-r33675.tar.xz`. `sources.json` records its archive hash and the
-original/patched `bfd/elfxx-ba.c` hashes. The small maintained patch corrects
-local merged-symbol address normalization during relaxation. The full source
+original, merge-only and final `bfd/elfxx-ba.c` hashes, original/final
+`bfd/elfxx-ba.h` hashes and both patch hashes. The first maintained patch corrects
+local merged-symbol address normalization during relaxation. The second tracks
+synthetic exception-frame range-field locations across fragment relaxation.
+The first patch remains unchanged and is applied before the second. The full source
 and its copyright/license notices stay in the verified external archive.
 The linker is rebuilt from that source; the assembler and remaining vendor
 utilities are unchanged.
@@ -31,3 +34,11 @@ substitution fix is already in GCC 15.3's `gcc/combine.cc`. The vendor additions
 to `libgcc/longlong.h` provide BA instruction fast paths. GCC's generic routines
 remain the initial JN5169 implementation, which lacks carry and high-multiply
 instructions. The port does not apply unrelated vendor core patches.
+
+The maintained GCC integration also selects a BA-only LTO minor version in
+`gcc/lto-streamer.h` through `tools/apply-port.py`, after importing the target
+configuration. The non-BA default remains upstream's value. The callback and
+capability fixtures are original regression controls, except the explicitly
+provenance-marked unsigned derivative of GCC's `nestfunc-3.c`. The EH fixture is
+an original small reproducer for the pinned backend's FDE relaxation contract;
+its checker reads ELF32 layouts from the corresponding standard record format.
