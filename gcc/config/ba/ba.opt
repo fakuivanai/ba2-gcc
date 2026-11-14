@@ -1,0 +1,189 @@
+; Adapted from the vendor backend.
+; Source: https://github.com/GravisZro/BA2-toolchain/blob/077e3c7483dd3af8f4f5a27af5700afdc5211348/gcc-4.7.4-ba-r36379.tar.xz
+; Options for the Beyond Architecture port of the compiler.
+
+; Copyright (C) 2008, 2009, 2010, 2011  Free Software Foundation, Inc.
+;
+; This file is part of GCC.
+;
+; GCC is free software; you can redistribute it and/or modify it under
+; the terms of the GNU General Public License as published by the Free
+; Software Foundation; either version 2, or (at your option) any later
+; version.
+;
+; GCC is distributed in the hope that it will be useful, but WITHOUT ANY
+; WARRANTY; without even the implied warranty of MERCHANTABILITY or
+; FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+; for more details.
+;
+; You should have received a copy of the GNU General Public License
+; along with GCC; see the file COPYING.  If not, write to the Free
+; Software Foundation, 51 Franklin Street, Fifth Floor, Boston, MA
+; 02110-1301, USA.
+
+HeaderInclude
+config/ba/ba-opts.h
+
+m16regs
+Target Report RejectNegative Mask(SIXTEEN_REGS)
+Use only first 16 registers
+
+mbe
+Target Report RejectNegative InverseMask(BYTES_LITTLE_ENDIAN)
+Assume target CPU is configured as big endian
+
+mle
+Target Report RejectNegative Mask(BYTES_LITTLE_ENDIAN)
+Assume target CPU is configured as little endian
+
+munnatural
+Target Undocumented Report RejectNegative Var(TARGET_WORDS_UNNATURAL)
+Words endianness is opposite of bytes endianness
+
+mhard-float
+Target Report Mask(HARD_FLOAT)
+Use hardware FP unit
+
+mhard-div
+Target Report Mask(HARD_DIV)
+Generate hardware division instruction
+
+mhard-mul
+Target Report Mask(HARD_MUL)
+Generate hardware multiplication instruction
+
+mmulhu
+Target Report Mask(MULHU)
+Generate hardware unsigned high multiplication instruction
+
+mmulh
+Target Report Mask(MULH)
+Generate hardware signed high multiplication instruction
+
+mcarry
+Target Report Mask(CARRY)
+Generate carry handling arithmetic instructions
+
+msubb
+Target Report Mask(SUBB)
+Generate subtract with borrow instruction
+
+mcmov
+Target Report Mask(CMOV)
+Generate conditional move instruction
+
+mror
+Target Report Mask(ROR)
+Generate rotate right instruction
+
+mff1
+Target Report Mask(FF1)
+Generate find first set bit instruction
+
+mclz
+Target Report Mask(CLZ)
+Generate count leading zeros set bit instruction
+
+mflb
+Target Report Mask(FLB)
+Generate find leading bytes instruction
+
+mentri
+Target Report Mask(ENTRI)
+Generate b.entri and b.reti instructions
+
+mmulti
+Target Report Mask(MULTI)
+Generate multiple load/store instructions
+
+mloop
+Target Undocumented Report Var(TARGET_LOOP)
+Generate b.loop instrucitons
+
+munal
+Target Undocumented Report Var(TARGET_UNAL)
+Generate unaligned load/store instructions
+
+mcasei
+Target Undocumented Report Var(TARGET_CASEI)
+Generate b.casei instructions
+
+mtj-rodata
+Target Report Mask(TJ_RODATA)
+Put tablejumps in rodata section
+
+mcadd
+Target Undocumented Report Mask(CADD)
+Generate conditional add instructions
+
+msetcc
+Target Undocumented Report Mask(SETCC)
+Generate setCC instructions
+
+mmac
+Target Report Mask(MAC)
+Enable multiply-accumulate instructions
+
+mdsp
+Target Report Mask(DSP)
+Enable DSP instructions
+
+msingle-float
+Target Report Mask(SINGLE_FLOAT)
+Make the double type single precision floating point to facilitate use of fast hardware floating point instructions
+
+msibcall
+Target Report Mask(SIBCALL)
+Enable sibcall optimization
+
+malign32
+Target Report Mask(ALIGN32)
+Align middle-sized data (strings, arrays) to 32 bits.
+
+mbranch-cost=
+Target RejectNegative Joined Var(ba_branch_cost_string)
+Branches are this expensive (0-5, arbitrary units)
+
+mcmodel=
+Target RejectNegative Undocumented Joined Var(ba_cmodel_string)
+Use given ba code model
+
+mredzone-size=
+Target RejectNegative Joined Var(ba_redzone_string)
+Red zone size (4-128 in 4 byte increments), default=128
+
+march=
+Target Undocumented Joined
+;; Deprecated
+
+mtune=
+Target RejectNegative Joined Enum(target_device) Var(ba_tune_option) Init(unk_device)
+Schedule code for given CPU
+
+mcpu=
+Target RejectNegative Joined Enum(target_device) Var(ba_cpu_option) Init(ba22)
+Specifies the name of target cpu/device.
+
+mabi=
+Target RejectNegative Joined Var(ba_abi_string)
+Generate code that conforms to the given ABI level (1-4)
+
+mstructure-size-boundary=
+Target RejectNegative Joined Var(structure_size_string)
+Specify the minimum bit alignment of structures
+
+membedded
+Target Report Mask(EMBEDDED)
+Use ROM to store constants
+
+mno-relax
+Target Report RejectNegative Mask(RELAX)
+Disable linker relaxations in the interest of linking speed
+
+mpici
+Target Report Mask(PICI)
+Target supports special instructions to support PIC
+
+mfdpic
+Target Report Mask(FDPIC)
+Enable Function Descriptor PIC mode

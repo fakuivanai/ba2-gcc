@@ -1,0 +1,67 @@
+/* Adapted from the BA vendor backend in gcc-4.7.4-ba-r36379.tar.xz.
+   Source: https://github.com/GravisZro/BA2-toolchain/blob/077e3c7483dd3af8f4f5a27af5700afdc5211348/gcc-4.7.4-ba-r36379.tar.xz
+   Original copyright and license follow. */
+/* BA device names -*- C -*-
+   Copyright (C) 2005, 2006, 2007, 2008, 2013 Free Software Foundation, Inc.
+
+   This file is part of GCC.
+
+   GCC is free software; you can redistribute it and/or modify it
+   under the terms of the GNU General Public License as published by
+   the Free Software Foundation; either version 3, or (at your option)
+   any later version.
+
+   GCC is distributed in the hope that it will be useful, but
+   WITHOUT ANY WARRANTY; without even the implied warranty of
+   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+   General Public License for more details.
+
+   You should have received a copy of the GNU General Public License
+   along with GCC; see the file COPYING3.  If not see
+   <http://www.gnu.org/licenses/>.  */
+
+/* This file lists each target device that we support.  It is used by
+   both C code and build scripts.
+
+   Devices are declared using the construct:
+
+      BA_DEVICE (NAME, ENUM_VALUE, FAMILY, MULTILIB, ARCH, MTUNE, ISA, FLAGS)
+
+   where the arguments are as follows:
+
+      NAME
+	The name of the device as a string.  This string acts as the
+	device's -mcpu argument and is guaranteed to be unique.
+
+      ENUM_VALUE
+	The associated value in the target_device enumeration.
+	This value is also guaranteed to be unique.
+
+      MULTILIB
+	The NAME field of the multilib's representative device.
+
+      ARCH
+	Architecture this CPU belongs to. (currently ba2 is the only supported)
+
+      MTUNE
+        Scheduler to use with this device. (attr_cpu)
+
+      FLAGS
+	The TARGET_MASK flags that apply to this family.
+
+   Note: target flags listed in BA_DEVICE should not overlap with TARGET_DEFAULTS
+   from ba.h. 
+*/
+
+/*         NAME      ENUM      MULTILIB  ARCH      MTUNE     FLAGS */
+
+/* BA22 series processors.  */
+BA_DEVICE ("ba22",   ba22,     "ba22",   ba2,      CPU_BA22, MASK_CMOV|MASK_ROR|MASK_FF1|MASK_CLZ|MASK_MULTI|MASK_ENTRI|MASK_CARRY|MASK_SUBB|MASK_FLB|MASK_MULH|MASK_HARD_MUL|MASK_HARD_DIV)
+BA_DEVICE ("jn51xx", jn51xx,   "jn51xx", ba2,      CPU_BA22, MASK_SIXTEEN_REGS|MASK_CMOV|MASK_ROR|MASK_FF1|MASK_CLZ|MASK_MULTI|MASK_ENTRI|MASK_HARD_MUL)
+
+/* BA25 series processors.  */
+BA_DEVICE ("ba25",    ba25,    "ba22",   ba2,      CPU_BA25, MASK_CMOV|MASK_ROR|MASK_FF1|MASK_CLZ|MASK_MULTI|MASK_ENTRI|MASK_CARRY|MASK_SUBB|MASK_FLB|MASK_MULH|MASK_HARD_MUL|MASK_HARD_DIV)
+
+/* BA21 series processors.  */
+BA_DEVICE ("ba21",    ba21,    "ba22",   ba2,      CPU_BA22, MASK_CMOV|MASK_ROR|MASK_FF1|MASK_CLZ|MASK_MULTI|MASK_ENTRI|MASK_CARRY|MASK_SUBB|MASK_FLB|MASK_MULH|MASK_HARD_MUL|MASK_HARD_DIV)
+

@@ -1,0 +1,46 @@
+# Adapted from the vendor backend.
+# Source: https://github.com/GravisZro/BA2-toolchain/blob/077e3c7483dd3af8f4f5a27af5700afdc5211348/gcc-4.7.4-ba-r36379.tar.xz
+# -----------------------------------------------------------------------------
+# Remaining definitions specify which multilibs to build and which not for BA2
+
+MULTILIB_OPTIONS	=
+MULTILIB_DIRNAMES	=
+MULTILIB_EXCEPTIONS	=
+MULTILIB_MATCHES	=
+MULTILIB_REUSE		=
+
+# -----------------------------------------------------------------------------
+#special multilib for jn51xx (as it lacks some instructions)
+MULTILIB_OPTIONS  += mcpu=jn51xx
+MULTILIB_DIRNAMES += mcpu_jn51xx
+
+#generic BA options
+MULTILIB_OPTIONS  += mle m16regs Os mno-hard-div|mno-hard-mul
+MULTILIB_DIRNAMES += le 16regs optsize min
+
+# -----------------------------------------------------------------------------
+# Following exceptions bend build system into creating only two
+# versions of library for mcpu=xxx devices (speed & size optimized). Etc.
+# (note: these string need to match all possible OPTIONS, hence *)
+
+# there is no -mle jn51xx, so don't build multilib for it
+MULTILIB_EXCEPTIONS += *mcpu=jn51xx*mle*
+
+# jn51xx already implies 16 registers, so don't build another 16-reg. multilib
+MULTILIB_EXCEPTIONS += *mcpu=jn51xx*m16regs*
+
+# no need to build "min" version, as default version with div and no mul if
+# just thre right one
+MULTILIB_EXCEPTIONS += *mcpu=jn51xx*mno-hard-div*
+MULTILIB_EXCEPTIONS += *mcpu=jn51xx*mno-hard-mul*
+
+# -----------------------------------------------------------------------------
+# And these matches say that "-mcpu=jn51xx -m16regs" build can still use
+# default jn51xx multilib (as that was implicitly built with 16 regs). Etc.
+# (not supported until 4.8!)
+# MULTILIB_REUSE += mcpu.jn51xx=mcpu.jn51xx/Os
+# MULTILIB_REUSE += mcpu.jn51xx=mcpu.jn51xx/m16regs
+# MULTILIB_REUSE += mcpu.jn51xx=mcpu.jn51xx/mno-hard-div
+# MULTILIB_REUSE += mcpu.jn51xx=mcpu.jn51xx/mno-hard-mul
+# (not having these REUSE in 4.7 means it's invalid to use for example
+#  -m16regs with -mcpu=jn51xx, as it will select wrong multilib!)

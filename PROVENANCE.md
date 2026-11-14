@@ -1,0 +1,25 @@
+# Source provenance
+
+The maintained backend starts with `gcc-4.7.4-ba-r36379.tar.xz` from
+[GravisZro/BA2-toolchain at 077e3c7](https://github.com/GravisZro/BA2-toolchain/tree/077e3c7483dd3af8f4f5a27af5700afdc5211348).
+`sources.json` records the immutable archive hash. The backend source credits
+Damjan Lampret, Matjaz Breskvar and Uros Bizjak, including Beyond Semiconductor
+email addresses. The files retain their original copyright notices and license
+terms. This source does not support attributing the backend to Silicon Labs.
+
+The original backend files have GPL version 1-or-later, 2-or-later or 3-or-later
+notices. The combined port is distributed under GPL-3.0-or-later. Runtime files
+retain their GCC runtime library exception where specified. See `COPYING3`
+and `COPYING.RUNTIME`; individual file notices remain authoritative.
+
+The port targets the GNU GCC source release pinned in `sources.json`.
+It does not contain the full GCC source, vendor SDK, Zigbee archives, assembler,
+linker, downloaded archives or compiler build products. Users supply the vendor
+SDK and tools separately under their applicable licenses.
+
+Comparison against the vendor archive's original GCC 4.7.4 `MD5SUMS` found one
+changed GCC core implementation file, `gcc/combine.c`. Its widened constant
+substitution fix is already in GCC 15.3's `gcc/combine.cc`. The vendor additions
+to `libgcc/longlong.h` provide BA instruction fast paths. GCC's generic routines
+remain the initial JN5169 implementation, which lacks carry and high-multiply
+instructions. The port does not apply unrelated vendor core patches.

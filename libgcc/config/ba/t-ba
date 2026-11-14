@@ -1,0 +1,6 @@
+# Adapted from the vendor backend.
+# Source: https://github.com/GravisZro/BA2-toolchain/blob/077e3c7483dd3af8f4f5a27af5700afdc5211348/gcc-4.7.4-ba-r36379.tar.xz
+LIB1ASMSRC = ba/ba.S
+LIB1ASMFUNCS = __mulsi3 __udivsi3 __divsi3 __umodsi3 __modsi3
+
+HOST_LIBGCC2_CFLAGS += -mno-relax
