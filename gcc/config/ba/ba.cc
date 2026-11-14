@@ -3958,9 +3958,9 @@ ba_address_insns (rtx x, enum machine_mode mode)
    If ADDR is not a valid address, its cost is irrelevant.  */
 
 static int
-ba_address_cost (rtx addr, machine_mode mode, addr_space_t, bool speed ATTRIBUTE_UNUSED)
+ba_address_cost (rtx addr, machine_mode, addr_space_t, bool speed ATTRIBUTE_UNUSED)
 {
-  return ba_address_insns (addr, mode);
+  return ba_address_insns (addr, SImode);
 }
 
 /* Compute a (partial) cost for rtx X.  Return true if the complete

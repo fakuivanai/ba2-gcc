@@ -1220,6 +1220,7 @@ extern int ba_branch_cost;
 
 #include "config/ba/ba-opts.h"
 
+#ifndef USED_FOR_TARGET
 /* The vendor immediate ranges, shared by constraints and output routines. */
 static inline bool
 ba_const_ok_for_letter (HOST_WIDE_INT value, char letter)
@@ -1237,3 +1238,4 @@ ba_const_ok_for_letter (HOST_WIDE_INT value, char letter)
     default: return false;
     }
 }
+#endif /* !USED_FOR_TARGET */

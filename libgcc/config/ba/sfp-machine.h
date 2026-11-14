@@ -25,6 +25,11 @@
 #define _FP_NANSIGN_Q		0
 
 #define _FP_KEEPNANFRACP 1
+/* GCC 15 requires explicit quiet-NaN and tininess conventions.  These match
+   the old soft-fp pack/unpack code and the equivalent current lm32 header:
+   https://github.com/gcc-mirror/gcc/blob/releases/gcc-15.3.0/libgcc/config/lm32/sfp-machine.h */
+#define _FP_QNANNEGATEDP 0
+#define _FP_TININESS_AFTER_ROUNDING 0
 
 /* Someone please check this.  */
 #define _FP_CHOOSENAN(fs, wc, R, X, Y, OP)			\

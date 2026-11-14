@@ -25,119 +25,119 @@ HeaderInclude
 config/ba/ba-opts.h
 
 m16regs
-Target Report RejectNegative Mask(SIXTEEN_REGS)
+Target RejectNegative Mask(SIXTEEN_REGS)
 Use only first 16 registers
 
 mbe
-Target Report RejectNegative InverseMask(BYTES_LITTLE_ENDIAN)
+Target RejectNegative InverseMask(BYTES_LITTLE_ENDIAN)
 Assume target CPU is configured as big endian
 
 mle
-Target Report RejectNegative Mask(BYTES_LITTLE_ENDIAN)
+Target RejectNegative Mask(BYTES_LITTLE_ENDIAN)
 Assume target CPU is configured as little endian
 
 munnatural
-Target Undocumented Report RejectNegative Var(TARGET_WORDS_UNNATURAL)
+Target Undocumented RejectNegative Var(TARGET_WORDS_UNNATURAL)
 Words endianness is opposite of bytes endianness
 
 mhard-float
-Target Report Mask(HARD_FLOAT)
+Target Mask(HARD_FLOAT)
 Use hardware FP unit
 
 mhard-div
-Target Report Mask(HARD_DIV)
+Target Mask(HARD_DIV)
 Generate hardware division instruction
 
 mhard-mul
-Target Report Mask(HARD_MUL)
+Target Mask(HARD_MUL)
 Generate hardware multiplication instruction
 
 mmulhu
-Target Report Mask(MULHU)
+Target Mask(MULHU)
 Generate hardware unsigned high multiplication instruction
 
 mmulh
-Target Report Mask(MULH)
+Target Mask(MULH)
 Generate hardware signed high multiplication instruction
 
 mcarry
-Target Report Mask(CARRY)
+Target Mask(CARRY)
 Generate carry handling arithmetic instructions
 
 msubb
-Target Report Mask(SUBB)
+Target Mask(SUBB)
 Generate subtract with borrow instruction
 
 mcmov
-Target Report Mask(CMOV)
+Target Mask(CMOV)
 Generate conditional move instruction
 
 mror
-Target Report Mask(ROR)
+Target Mask(ROR)
 Generate rotate right instruction
 
 mff1
-Target Report Mask(FF1)
+Target Mask(FF1)
 Generate find first set bit instruction
 
 mclz
-Target Report Mask(CLZ)
+Target Mask(CLZ)
 Generate count leading zeros set bit instruction
 
 mflb
-Target Report Mask(FLB)
+Target Mask(FLB)
 Generate find leading bytes instruction
 
 mentri
-Target Report Mask(ENTRI)
+Target Mask(ENTRI)
 Generate b.entri and b.reti instructions
 
 mmulti
-Target Report Mask(MULTI)
+Target Mask(MULTI)
 Generate multiple load/store instructions
 
 mloop
-Target Undocumented Report Var(TARGET_LOOP)
+Target Undocumented Var(TARGET_LOOP)
 Generate b.loop instrucitons
 
 munal
-Target Undocumented Report Var(TARGET_UNAL)
+Target Undocumented Var(TARGET_UNAL)
 Generate unaligned load/store instructions
 
 mcasei
-Target Undocumented Report Var(TARGET_CASEI)
+Target Undocumented Var(TARGET_CASEI)
 Generate b.casei instructions
 
 mtj-rodata
-Target Report Mask(TJ_RODATA)
+Target Mask(TJ_RODATA)
 Put tablejumps in rodata section
 
 mcadd
-Target Undocumented Report Mask(CADD)
+Target Undocumented Mask(CADD)
 Generate conditional add instructions
 
 msetcc
-Target Undocumented Report Mask(SETCC)
+Target Undocumented Mask(SETCC)
 Generate setCC instructions
 
 mmac
-Target Report Mask(MAC)
+Target Mask(MAC)
 Enable multiply-accumulate instructions
 
 mdsp
-Target Report Mask(DSP)
+Target Mask(DSP)
 Enable DSP instructions
 
 msingle-float
-Target Report Mask(SINGLE_FLOAT)
+Target Mask(SINGLE_FLOAT)
 Make the double type single precision floating point to facilitate use of fast hardware floating point instructions
 
 msibcall
-Target Report Mask(SIBCALL)
+Target Mask(SIBCALL)
 Enable sibcall optimization
 
 malign32
-Target Report Mask(ALIGN32)
+Target Mask(ALIGN32)
 Align middle-sized data (strings, arrays) to 32 bits.
 
 mbranch-cost=
@@ -173,17 +173,17 @@ Target RejectNegative Joined Var(structure_size_string)
 Specify the minimum bit alignment of structures
 
 membedded
-Target Report Mask(EMBEDDED)
+Target Mask(EMBEDDED)
 Use ROM to store constants
 
 mno-relax
-Target Report RejectNegative Mask(RELAX)
+Target RejectNegative Mask(RELAX)
 Disable linker relaxations in the interest of linking speed
 
 mpici
-Target Report Mask(PICI)
+Target Mask(PICI)
 Target supports special instructions to support PIC
 
 mfdpic
-Target Report Mask(FDPIC)
+Target Mask(FDPIC)
 Enable Function Descriptor PIC mode

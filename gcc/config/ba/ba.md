@@ -2299,3 +2299,12 @@
 ;; Synchronization instructions.
 
 (include "ba-sync.md")
+
+;; JN5169 product data sheet, section 9.5.1, defines b.trap as a software
+;; processor exception.  The vendor assembler accepts its immediate form.
+;; https://www.nxp.com/docs/en/data-sheet/JN5169.pdf
+;; Emit a real trap instead of pulling newlib's simulator abort/syscall chain.
+(define_insn "trap"
+  [(trap_if (const_int 1) (const_int 0))]
+  ""
+  "b.trap\t0")
