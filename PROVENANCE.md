@@ -17,6 +17,14 @@ It does not contain the full GCC source, vendor SDK, Zigbee archives, assembler,
 linker, downloaded archives or compiler build products. Users supply the vendor
 SDK and tools separately under their applicable licenses.
 
+The linker correction uses the same repository's pinned
+`binutils-2.22-ba-r33675.tar.xz`. `sources.json` records its archive hash and the
+original/patched `bfd/elfxx-ba.c` hashes. The small maintained patch corrects
+local merged-symbol address normalization during relaxation. The full source
+and its copyright/license notices stay in the verified external archive.
+The linker is rebuilt from that source; the assembler and remaining vendor
+utilities are unchanged.
+
 Comparison against the vendor archive's original GCC 4.7.4 `MD5SUMS` found one
 changed GCC core implementation file, `gcc/combine.c`. Its widened constant
 substitution fix is already in GCC 15.3's `gcc/combine.cc`. The vendor additions

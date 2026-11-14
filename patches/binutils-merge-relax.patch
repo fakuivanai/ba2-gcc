@@ -1,0 +1,36 @@
+--- a/bfd/elfxx-ba.c
++++ b/bfd/elfxx-ba.c
+@@ -4610,26 +4610,27 @@
+          a symbol or section associated with it.  */
+       if (sym_sec)
+         {
+-          symval += sym_sec->output_section->vma + sym_sec->output_offset;
+-
+           if((sym_sec->flags & SEC_MERGE) &&
+              sym_sec->sec_info_type == ELF_INFO_TYPE_MERGE)
+             {
+               if(ELF_ST_TYPE (isym->st_info) == STT_SECTION)
+                 {
+-                  symval += _bfd_merged_section_offset(abfd, &sym_sec,
++                  symval = _bfd_merged_section_offset(abfd, &sym_sec,
+                                         elf_section_data(sym_sec)->sec_info,
+                                         isym->st_value + irel->r_addend);
++                  /* The relocation modifier below adds the addend once.  */
++                  symval -= irel->r_addend;
+                 }
+               else
+                 {
+-                  symval -= isym->st_value;
+-                  symval += _bfd_merged_section_offset (abfd, &sym_sec,
++                  symval = _bfd_merged_section_offset (abfd, &sym_sec,
+                                      elf_section_data (sym_sec)->sec_info,
+                                      isym->st_value);
+                 }
+-              symval += sym_sec->output_section->vma + sym_sec->output_offset;
+             }
++          /* Merged offsets are section-relative and may change sym_sec.
++             Add the resulting output base once, after resolving the merge.  */
++          symval += sym_sec->output_section->vma + sym_sec->output_offset;
+         }
+     }
+   else

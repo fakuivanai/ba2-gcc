@@ -19,8 +19,9 @@ if vendor == installation:
     raise SystemExit('Vendor and modern installations must be separate')
 
 def link(source, destination):
+    source = source.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
-    if destination.is_symlink() and destination.resolve() == source.resolve():
+    if destination.exists() and destination.resolve() == source:
         return
     if destination.exists() or destination.is_symlink():
         raise SystemExit(f'Refusing to overwrite {destination}')
@@ -39,8 +40,8 @@ for name in ['ar', 'nm', 'ranlib']:
     host = shutil.which(name)
     if not host:
         raise SystemExit(f'A plugin-capable host GNU {name} is required')
-    vendor_program = vendor / 'bin' / ('ba-elf-' + name)
-    destination = installation / 'bin' / vendor_program.name
+    vendor_program = (vendor / 'bin' / ('ba-elf-' + name)).resolve()
+    destination = installation / 'bin' / ('ba-elf-' + name)
     marker = '# BA2 vendor and plugin-aware host tool bridge\n'
     if destination.is_symlink():
         if destination.resolve() != vendor_program.resolve():

@@ -11,6 +11,13 @@ install_prefix=$(realpath -m "$3")
 vendor_toolchain=$(realpath "$4")
 shift 4
 python3 "$repository/tools/apply-port.py" "$source_directory"
+python3 "$repository/tools/prepare-linker.py" "$build_directory/linker-sources"
+bash "$repository/tools/build-linker.sh" \
+    "$build_directory/linker-sources/binutils-2.22-ba-r33675" \
+    "$build_directory/linker" "$install_prefix"
+python3 "$repository/tools/create-vendor-overlay.py" "$vendor_toolchain" \
+    "$install_prefix" "$build_directory/vendor-tools"
+vendor_toolchain="$build_directory/vendor-tools"
 bash "$repository/tools/build-gcc.sh" "$source_directory" "$build_directory/gcc" \
     "$install_prefix" "$vendor_toolchain" "$@"
 python3 "$repository/tools/attach-vendor.py" "$vendor_toolchain" "$install_prefix"

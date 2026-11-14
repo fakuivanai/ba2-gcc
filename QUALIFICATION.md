@@ -2,8 +2,8 @@
 
 The C/C++ compilers, JN51xx libgcc and matching freestanding libstdc++/libsupc++
 built from the pinned GCC source. The installed prefix passes the original ABI
-and code-generation probes in this repository. No target execution has been
-performed.
+and code-generation probes in this repository. The original build results below
+predate the later simulator campaigns. No silicon execution has been performed.
 
 ## Static checks
 
@@ -47,6 +47,38 @@ scheduler ownership, RAM/stack and protected-prefix linkage checks.
 The native mode disables the linker plugin for legacy fat SDK archives. The
 LTO mode uses the consumer's prepared native SDK archives and optimizes only
 its selected application objects. No field limits or features were removed.
+
+## Linker execution regression
+
+Compiler-test simulation exposed the inherited vendor linker's merge-section
+relaxation defect using GCC execute test `20030928-1.c`. Both the original
+compiler and the GCC 15 port produced affected objects. The corrected linker
+links those unchanged objects, and both resulting programs exit successfully
+in the BA2 test model. The compiler backend is unchanged by this correction.
+
+All 20 bounded linker cases pass with the correction. The original linker
+fails five merged-local negative-addend cases. Controls cover section and
+global symbols, duplicate/suffix merging across two objects, reversed input
+order, nonzero offsets, alternate image bases and 32-bit arithmetic. Object
+inputs are shared between linkers; expected values use final symbol addresses
+and host integer arithmetic. The small model is an additional execution check,
+not an independent silicon oracle.
+
+The patched linker builds from its verified archive with host GCC 15. Its
+installation, overlay and vendor-attachment checks pass, including removal of
+the temporary overlay without breaking installed tools. Freshly configured and
+rebuilt GCC drivers and collect2 select that installed linker by default.
+The unchanged target frontends and runtimes pass five ordinary-driver controls,
+including the original failing object and native/LTO C and C++20 programs.
+No linker-selection override is needed.
+
+Both frozen firmware boards then rebuilt in native and application-LTO modes
+with those drivers and the repaired linker. Every post-link guard and the
+2,048-byte reserve passed. All four ELF files and raw binaries are byte-identical
+to their original GCC 15 fixtures, with the same sizes in the table above.
+The source, target frontend and runtime component hashes remained unchanged.
+This is comparison with the earlier modern-compiler fixtures, not legacy
+protected-prefix byte identity or silicon qualification.
 
 ## Remaining execution qualification
 

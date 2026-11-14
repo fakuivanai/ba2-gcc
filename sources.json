@@ -9,5 +9,15 @@
     "commit": "077e3c7483dd3af8f4f5a27af5700afdc5211348",
     "archive": "gcc-4.7.4-ba-r36379.tar.xz",
     "sha256": "8823b9976dcd589e5ed77a5572424a637d1bfee20a47f3ad96f665fb66571b19"
+  },
+  "binutils_origin": {
+    "repository": "https://github.com/GravisZro/BA2-toolchain",
+    "commit": "077e3c7483dd3af8f4f5a27af5700afdc5211348",
+    "archive": "binutils-2.22-ba-r33675.tar.xz",
+    "source_directory": "binutils-2.22-ba-r33675",
+    "url": "https://github.com/GravisZro/BA2-toolchain/raw/077e3c7483dd3af8f4f5a27af5700afdc5211348/binutils-2.22-ba-r33675.tar.xz",
+    "sha256": "5d974fa86b83f0b00eea5301c1126f8a6aa98015b8b1db62966a672df332f9e0",
+    "relaxation_source_sha256": "54fe636527dd874c63c313909ef19e2191b1bb230467bf515ed0f91f06b23dad",
+    "patched_relaxation_source_sha256": "37856f04e2b81804140c8e61da75e1c4666fb6b7aeeb8babdd0f7f9dd754d8b8"
   }
 }
