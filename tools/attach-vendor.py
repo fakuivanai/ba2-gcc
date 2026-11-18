@@ -36,6 +36,11 @@ for name in ['as', 'ld', 'ld.bfd', 'objcopy', 'objdump',
 
 # Vendor ar/nm/ranlib lack plugins. Their native BA operation is retained;
 # GCC's --plugin requests use ELF-generic host tools with the matching plugin.
+# The bridges name their interpreter by absolute path, like the host tools
+# they select: build sandboxes need not provide /usr/bin/env.
+shell = shutil.which('bash')
+if not shell:
+    raise SystemExit('bash is required for the ar/nm/ranlib bridges')
 for name in ['ar', 'nm', 'ranlib']:
     host = shutil.which(name)
     if not host:
@@ -49,7 +54,7 @@ for name in ['ar', 'nm', 'ranlib']:
         destination.unlink()
     elif destination.exists() and marker not in destination.read_text():
         raise SystemExit(f'Refusing to replace unrelated tool {destination}')
-    destination.write_text('#!/usr/bin/env bash\n' + marker +
+    destination.write_text('#!' + str(Path(shell).resolve()) + '\n' + marker +
         'for argument in "$@"; do\n' +
         '    if [[ "$argument" == --plugin || "$argument" == --plugin=* ]]; then\n' +
         '        exec ' + shlex.quote(str(Path(host).resolve())) + ' "$@"\n' +
