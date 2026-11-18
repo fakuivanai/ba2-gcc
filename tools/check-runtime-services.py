@@ -31,7 +31,9 @@ def main():
     if worker and worker[-1] != '--':
         raise SystemExit('worker-prefix must end in --')
     compiler = args.prefix / 'bin/ba-elf-g++'
-    expected = {tool: (args.prefix / 'libexec/gcc/ba-elf/15.3.0' / tool).resolve()
+    version = subprocess.run([str(compiler), '-dumpfullversion'], check=True,
+                             capture_output=True, text=True).stdout.strip()
+    expected = {tool: (args.prefix / 'libexec/gcc/ba-elf' / version / tool).resolve()
                 for tool in ['cc1plus', 'lto1', 'lto-wrapper']}
     report = dict(started_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(), complete=False,
                   scope='Software-model runtime observations; no physical atomic-instruction claim.',

@@ -1,7 +1,9 @@
 # BA2 GCC port
 
-This repository ports the vendor Beyond Architecture backend to GCC 15.3,
+This repository ports the vendor Beyond Architecture backend to GCC 16.2,
 with NXP JN5169 firmware and existing SDK ABI compatibility as the first target.
+The GCC release is pinned in `sources.json`; the tools read it from there.
+Qualification records below that name GCC 15.3 describe the earlier pin.
 It maintains the target sources as an overlay, plus pinned inputs and build and
 qualification commands. See `PROVENANCE.md` for the source and license history.
 
@@ -22,9 +24,16 @@ Makefile retains its original configuration.
 
 ```sh
 python3 tools/prepare.py "$BUILD_ROOT/sources"
-bash tools/build-toolchain.sh "$BUILD_ROOT/sources/gcc-15.3.0" \
+bash tools/build-toolchain.sh "$BUILD_ROOT/sources/gcc-16.2.0" \
     "$BUILD_ROOT/build" "$BUILD_ROOT/install" "$VENDOR_TOOLCHAIN"
 ```
+
+In a Nix shell, the compiler wrapper's format hardening turns a format warning
+in GCC 16's own libcpp into an error. Remove `format` from
+`NIX_HARDENING_ENABLE` for this build. While building libstdc++, GCC 16 tries
+to precompile the C++ `std` module. That needs hosted headers, so the
+freestanding build reports `Cannot compile std module` and continues without
+it, which is expected.
 
 The build uses two jobs at nice 10 by default. `BA2_BUILD_JOBS` changes the job
 count. Extra arguments after the four required paths go to GCC's configure,
@@ -122,9 +131,10 @@ can still use ordinary instructions. The matching single-threaded C++ runtime
 uses its existing non-atomic handler and exception-refcount paths. Rebuild
 libgcc, CRT objects, C++ archives and headers with the new compiler.
 
-The new target option changes the serialized target-flag layout. BA LTO now
-uses format 15.2, and older BA GCC 15 inputs use 15.1. Cross-version links are
-rejected in both directions before decoding incompatible options/constants.
+The new target option changes the serialized target-flag layout. BA LTO uses
+minor format 2 on the pinned GCC release, so 16.2 here; GCC 15 inputs used 15.2,
+and older BA GCC 15 inputs 15.1. Cross-version links are rejected in both
+directions before decoding incompatible options/constants.
 Rebuild all earlier modern GCC 15 slim/fat objects and archives, caches and
 application LTO inputs. Native old SDK objects retain the explicit native-only
 boundary described below. Other GCC targets retain their upstream LTO version.

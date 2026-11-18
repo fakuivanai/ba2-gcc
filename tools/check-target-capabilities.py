@@ -33,7 +33,8 @@ def main():
     parser.add_argument('--fixtures', type=Path, default=Path(__file__).resolve().parents[1] / 'tests/target-capabilities')
     parser.add_argument('--worker-prefix', type=Path, help='JSON command array ending in --')
     parser.add_argument('--timeout', type=int, default=120, help='Seconds per leased compile or link')
-    parser.add_argument('--new-lto-version', default='15.2')
+    parser.add_argument('--new-lto-version',
+                        help="Default: the new compiler's major version and BA LTO minor 2")
     parser.add_argument('--previous-lto-version', default='15.1')
     parser.add_argument('--runtime-rmw-only', action='store_true',
                         help='After runtime install, check only expected missing word RMW helpers; do not repeat frontend controls')
@@ -55,7 +56,12 @@ def main():
         prefixes['previous'] = args.previous
     compilers = {(label, language): prefix / 'bin' / ('ba-elf-g++' if language == 'cxx' else 'ba-elf-gcc')
                  for label, prefix in prefixes.items() for language in ['c', 'cxx']}
-    expected_frontends = {(label, tool): (prefix / 'libexec/gcc/ba-elf/15.3.0' / tool).resolve()
+    versions = {label: subprocess.run([str(prefix / 'bin/ba-elf-gcc'), '-dumpfullversion'], check=True,
+                                      capture_output=True, text=True).stdout.strip()
+                for label, prefix in prefixes.items()}
+    if args.new_lto_version is None:
+        args.new_lto_version = versions['new'].split('.')[0] + '.2'
+    expected_frontends = {(label, tool): (prefix / 'libexec/gcc/ba-elf' / versions[label] / tool).resolve()
                           for label, prefix in prefixes.items() for tool in ['cc1', 'cc1plus', 'lto1', 'lto-wrapper']}
     report = dict(scope='Compile/link qualification only; no physical atomic instruction availability or target execution claim.',
                   target_execution='not performed',
