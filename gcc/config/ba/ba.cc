@@ -2167,8 +2167,8 @@ ba_output_function_prologue (FILE *f)
 
   ba_compute_frame_layout (&frame);
 
-  asm_fprintf (f, "\t# args = %d, pretend = %d\n",
-	       crtl->args.size, crtl->args.pretend_args_size);
+  asm_fprintf (f, "\t# args = %wd, pretend = %d\n",
+	       crtl->args.size.to_constant (), crtl->args.pretend_args_size);
 
   asm_fprintf (f, "\t# frame = %wd, fp_needed = %d\n",
 	       frame.total_size, frame_pointer_needed);
@@ -2798,6 +2798,8 @@ ba_print_operand (FILE * file, rtx x, int letter)
 	    fputs("g", file);
 	    break;
 	  }
+	/* Other offsets need the long form.  */
+	gcc_fallthrough ();
 
       default:
 	fputs("w", file);
@@ -4018,6 +4020,8 @@ ba_rtx_costs (rtx x, machine_mode, int outer_code ATTRIBUTE_UNUSED,
 	  *total = COSTS_N_INSNS (1);
 	  return true;
 	}
+      /* A library multiply keeps the default cost.  */
+      gcc_fallthrough ();
 
     default:
       return false;

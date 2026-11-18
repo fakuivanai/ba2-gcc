@@ -1171,13 +1171,9 @@ do {                                                                    \
 }
 #endif /* ASM_OUTPUT_ALIGNED_LOCAL */
                                                      
-/* Store in OUTPUT a string (made with alloca) containing
-   an assembler-name for a local static variable named NAME.
-   LABELNO is an integer which is different for each call.  */
-
-#define ASM_FORMAT_PRIVATE_NAME(OUTPUT, NAME, LABELNO)	\
-( (OUTPUT) = (char *) alloca (strlen ((NAME)) + 10),	\
-  sprintf ((OUTPUT), "%s.%d", (NAME), (LABELNO)))
+/* Local static variables use GCC's default private names, "NAME.LABELNO".
+   The vendor override produced the same names but formatted the unsigned
+   long LABELNO with %d.  */
 
 #define BA_SIGN_EXTEND(x)  ((HOST_WIDE_INT)			\
   (HOST_BITS_PER_WIDE_INT <= 32 ? (unsigned HOST_WIDE_INT) (x)	\
