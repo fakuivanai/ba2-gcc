@@ -1,26 +1,65 @@
-# BA2 GCC port
+# BA2 GCC
 
-This repository ports the vendor Beyond Architecture backend to GCC 16.2,
-with NXP JN5169 firmware and existing SDK ABI compatibility as the first target.
-The GCC release is pinned in `sources.json`; the tools read it from there.
-Qualification records below that name GCC 15.3 describe the earlier pin.
-It maintains the target sources as an overlay, plus pinned inputs and build and
-qualification commands. See `PROVENANCE.md` for the source and license history.
+GCC 16.2 for the BA2 processor in NXP's JN516x and JN5169 wireless
+microcontrollers. The vendor toolchain stops at GCC 4.7.4. This repository
+carries its BA backend forward to current GCC and keeps it compatible with the
+NXP SDK: the same ABI and data layout, linking against the SDK's existing
+libraries.
 
-The port is under development. A successful compiler or firmware build does not
-qualify a compiler for deployed devices. Qualification includes data layout,
-calling conventions, generated instructions, mixed vendor objects and target
-execution. Record each result and its limits separately.
+The repository holds the target sources and the scripts that build the
+toolchain. The scripts download GCC and the vendor binutils at the versions
+pinned in [`sources.json`](sources.json) and check them by hash. Nothing from
+GCC, binutils or the SDK is copied in.
 
-## Build
+## Status
 
-Supply a host GCC build environment with GNU Make, Python 3.11 or later, GNU
-binutils with plugin-capable GNU ar/nm/ranlib, patch, GMP, MPFR, MPC, zlib, flex,
-bison and texinfo. Set `BUILD_ROOT` to a directory outside this repository,
-and `VENDOR_TOOLCHAIN` to the existing BA2 toolchain installation. Source and
-build products are disposable. Start with fresh source and build directories
-when changing the installation prefix or configure inputs; an existing
-Makefile retains its original configuration.
+The firmware of a set of battery powered JN5169 Zigbee sensors has been built
+with this compiler, with every feature enabled and with link time optimization,
+and has run on deployed devices since late November 2026.
+
+What has been checked, and how, is in [`QUALIFICATION.md`](QUALIFICATION.md).
+In short:
+
+- Every build checks that data layout and the calling convention match the
+  vendor compiler, and that objects from both compilers link together.
+- Selected groups of the GCC test suite (C execute, C++ execute and torture,
+  stack alignment) ran on a BA2 instruction set simulator, with GCC 16.2 and
+  with GCC 15.3, the version this port pinned before. The known failures are
+  listed there.
+- Firmware built with it passed bench trials on JN5169 boards.
+- Only the JN51xx configuration (`-mcpu=jn51xx`, ABI 3) is built and tested.
+  The other BA2 CPUs the backend knows about are not.
+
+## What you need
+
+- **The vendor toolchain.** The build reuses its assembler, object tools and
+  JN51xx C library, and compares the ABI against its compiler. It isn't
+  redistributed here. The checks in this repository used openlumi's
+  [`ba-toolchain-20201219`](https://github.com/openlumi/BA2-toolchain/releases/tag/20201219)
+  (`ba-toolchain-20201219.tar.bz2`, SHA256
+  `b1f416489fdc8da29304c87f9374711f406edf1c107df7aeeee765af19f86d8c`).
+- **A host build environment**: GCC, GNU Make, Python 3.11 or later, patch,
+  GMP, MPFR, MPC, zlib, flex, bison, texinfo, and GNU binutils whose `ar`,
+  `nm` and `ranlib` support plugins. Or Nix, which supplies all of these.
+
+## Building
+
+### With Nix
+
+[`nix/toolchain.nix`](nix/toolchain.nix) is a function of `pkgs` and the
+vendor toolchain. It fetches the pinned archives itself, so the build runs
+without network access:
+
+```nix
+ba2-gcc = import ./nix/toolchain.nix {
+  inherit pkgs;
+  vendorToolchain = ba-toolchain; # an unpacked ba-toolchain-20201219
+};
+```
+
+### Without Nix
+
+Pick a build directory outside the repository:
 
 ```sh
 python3 tools/prepare.py "$BUILD_ROOT/sources"
@@ -28,181 +67,150 @@ bash tools/build-toolchain.sh "$BUILD_ROOT/sources/gcc-16.2.0" \
     "$BUILD_ROOT/build" "$BUILD_ROOT/install" "$VENDOR_TOOLCHAIN"
 ```
 
-In a Nix shell, the compiler wrapper's format hardening turns a format warning
-in GCC 16's own libcpp into an error. Remove `format` from
-`NIX_HARDENING_ENABLE` for this build. While building libstdc++, GCC 16 tries
-to precompile the C++ `std` module. That needs hosted headers, so the
-freestanding build reports `Cannot compile std module` and continues without
-it, which is expected.
+`prepare.py --archive` and `prepare-linker.py --archive` take archives you
+already downloaded; both still check the hashes. Arguments after the four paths
+go to GCC's `configure`, for example `--with-gmp-include=` and
+`--with-gmp-lib=`. `BA2_BUILD_JOBS` sets the number of jobs (two by default,
+at nice 10), and `CFLAGS` and `CXXFLAGS` apply to the host compiler build.
 
-The build uses two jobs at nice 10 by default. `BA2_BUILD_JOBS` changes the job
-count. Extra arguments after the four required paths go to GCC's configure,
-for example `--with-gmp-include=...` and `--with-gmp-lib=...` for split library
-installations. `CFLAGS` and `CXXFLAGS` control the host compiler build.
+Start from fresh source and build directories when changing the installation
+prefix or `configure` arguments: an existing GCC build keeps its original
+configuration, and the script refuses a GCC build that was configured against
+a different linker.
 
-The complete command builds and installs the C and C++ compilers, a JN51xx
-GCC runtime, and matching freestanding C++ headers, libstdc++ and libsupc++.
-It also downloads the pinned vendor binutils source and builds its linker with
-the merge-section correction in `patches/binutils-merge-relax.patch` and the
-exception-frame correction in `patches/binutils-eh-frame-relax.patch`.
-The linker is installed before GCC configure, so the compiler binds the repaired
-executable. An existing GCC build that binds a different linker is refused.
-Use fresh build and installation directories when upgrading from the earlier
-recipe. `prepare-linker.py --archive` can prepare the linker source from an
-already downloaded, hash-verified archive.
+Two messages are expected with GCC 16. In a Nix shell, the compiler wrapper's
+format hardening turns a warning in GCC's own `libcpp` into an error, so remove
+`format` from `NIX_HARDENING_ENABLE` (the Nix recipe already does). And the
+freestanding libstdc++ build prints `Cannot compile std module`: the C++ `std`
+module needs hosted headers, so it is skipped.
 
-The recipe attaches the unchanged vendor assembler and JN51xx C library. The vendor
-installation mixes C and old C++ headers in one folder; the attachment script
-filters it to the C headers so old C++ headers do not enter the search path.
-The vendor archive/symbol utilities do not support plugins. Small installed
-bridges retain their ordinary behavior and use plugin-capable host GNU
-ar/nm/ranlib when a GCC wrapper explicitly supplies its matching plugin.
-The vendor assembler, object reader and disassembler remain in use.
-The command finishes by assembling layout and instruction probes, linking both
-old/new caller/callee directions, checking mixed native/slim LTO archive
-extraction and compiling C++20 and C++23 library probes.
+### What the build does
 
-The SDK and Zigbee archives remain separate inputs.
-Use the firmware's complete BA2 flags, including `-mcpu=jn51xx`, ABI3, its
-four-byte red zone and `-fshort-enums`. Generic BA2 and JN51xx runtime library
-register conventions differ; do not substitute a generic runtime library for
-the JN51xx one.
+1. Copies the BA backend into the GCC source tree and registers the target
+   ([`tools/apply-port.py`](tools/apply-port.py)).
+2. Unpacks the vendor binutils 2.22 source, checks it by hash, applies the two
+   linker patches in [`patches/`](patches) and builds and installs `ba-elf-ld`.
+   The linker goes in first, so GCC's `configure` binds the corrected one.
+3. Builds the C and C++ compilers.
+4. Attaches the vendor assembler, object tools and JN51xx C library to the
+   installation. The vendor include directory mixes C headers with old C++
+   ones; only the C headers are attached, so the old C++ headers stay out of
+   the search path. The vendor `ar`, `nm` and `ranlib` don't support plugins,
+   so small wrappers hand plugin requests to the host's GNU tools.
+5. Builds libgcc for JN51xx and a freestanding libstdc++ and libsupc++.
+6. Checks the result: data layout and mixed calls against the vendor compiler,
+   C++20 and C++23 library programs, and an archive that mixes native and slim
+   LTO objects.
 
-## Linker correction
+## Using it with the JN5169 SDK
 
-The vendor linker's relaxation pass counted the output-section address twice
-for local symbols in merged string sections. A large negative symbolic addend
-could therefore appear to fit a short instruction during relaxation, then fail
-the final relocation with `R_BA_16`. The correction computes the merged relative
-offset first, then adds its resulting section address once. Section-symbol
-addends are included in the merge lookup and compensated before the common
-relocation modifier applies them.
+Compile with the flags the SDK uses:
 
-The regression assembles each input once and compares original and repaired
-linkers against host integer expectations and the separate BA2 execution model:
-
-```sh
-python3 tools/check-merge-relax.py --vendor "$VENDOR_TOOLCHAIN" \
-    --baseline-linker "$VENDOR_TOOLCHAIN/bin/ba-elf-ld" \
-    --linker "$BUILD_ROOT/install/bin/ba-elf-ld" --simulator "$SIMULATOR" \
-    --worker-prefix "$WORKER_PREFIX_JSON" --output "$BUILD_ROOT/linker-checks"
+```
+-march=ba2 -mcpu=jn51xx -mredzone-size=4 -fshort-enums
 ```
 
-The shared worker prefix belongs to the simulator's compiler-test campaigns.
-It is a JSON argument array for a worker wrapper ending in `--`. These checks
-execute small software-model programs, without peripheral or hardware access.
+ABI 3 is the default. Use the JN51xx libgcc that the build installs: the
+generic BA2 runtime uses a different register convention.
 
-The vendor linker also kept synthetic exception-frame address-range fields at
-their original offsets while preceding call-frame instructions shrank. A later
-range write could overwrite the next FDE's augmentation length and corrupt
-exception unwinding. The second patch records each field's fragment and offset,
-then writes at its final location. It leaves ordinary DIFF relocations unchanged.
-The source preparation verifies both C/header hashes and applies the two patches
-in order. It accepts original, first-patch-only or fully corrected inputs and
-refuses other source combinations.
+**Inline functions in SDK headers.** The SDK headers use GNU89 `extern inline`
+with old GCC and C99 `inline` with newer GCC. Compile C as C99 or later, and
+drop `-fgnu89-inline` if your build passes it for the old compiler.
+[`integration/sdk-inline.patch`](integration/sdk-inline.patch) is an example of
+this change in a CMake project.
 
-```sh
-python3 tools/check-eh-frame-relax.py \
-    --assembler "$VENDOR_TOOLCHAIN/bin/ba-elf-as" \
-    --baseline-linker "$VENDOR_TOOLCHAIN/bin/ba-elf-ld" \
-    --linker "$BUILD_ROOT/install/bin/ba-elf-ld" \
-    --worker-prefix "$WORKER_PREFIX_JSON" --output "$BUILD_ROOT/eh-field-checks"
-```
+**The SDK's libraries contain GCC 4.7 LTO data.** GCC 16 can't read it, but the
+libraries also carry native code, which links normally. Either link with
+`-fno-use-linker-plugin`, or, to use LTO for your own code, link against copies
+of the SDK archives with their `.gnu.lto_*` sections removed. The vendor
+`objcopy` needs each section named in full; it doesn't accept wildcards.
+Archives of your own that use slim LTO need the GCC 16 `ar` and `ranlib`
+wrappers (`ba-elf-gcc-ar`, `ba-elf-gcc-ranlib`) so they get a symbol index.
 
-The two-FDE fixture checks valid pre-link data, the original corruption, corrected
-final ranges, LSDA pointers, CFA advances, an ordinary DIFF value and repeatable
-links. It runs no target code. The separate runtime controls exercise actual
-exception unwinding in the software model.
+**`__builtin_trap`** emits `b.trap 0`, the processor's trap instruction
+(section 9.5.1 of the [JN5169 data sheet](https://www.nxp.com/docs/en/data-sheet/JN5169.pdf)).
+GCC also emits it on code paths it isolates as undefined behavior, such as a
+null pointer dereference. Without a trap instruction, GCC calls `abort`, which
+pulls in the C library's simulator exit code. Your firmware must install a trap
+exception handler.
 
-## Optional atomics and LTO compatibility
+**Atomics.** On a JN5169, the optional compare and swap and atomic add
+instructions both faulted; the atomic add raised an illegal instruction
+exception. `-mcpu=jn51xx` therefore defaults to `-mno-hard-atomics`. Atomic loads
+and stores of aligned words still compile to ordinary instructions, but
+compare and swap, exchange and fetch and add on words call library helpers that
+nothing provides, so they fail to link. Other BA2 CPUs keep the instructions
+enabled, and `-mhard-atomics` turns them back on.
 
-`-mhard-atomics` enables the optional word CAS and atomic-add instructions.
-Generic ba21/ba22/ba25 configurations retain their enabled defaults. The JN51xx
-development configuration defaults to `-mno-hard-atomics`. A bounded JN5169
-probe faulted on its first CAS instruction. A separate bounded atomic-add probe
-also faulted with illegal-instruction cause 7. Both observations concern one
-JN5169 runtime environment. The default-off policy does not establish capability
-for every device in the family. Explicit opt-in remains available.
+## Changes from the vendor toolchain
 
-With the gate off, CAS/add/exchange RMW operations use real software helper
-references. This installation has no software provider for those word RMW
-helpers, so such programs fail to link. Ordinary aligned atomic loads/stores
-can still use ordinary instructions. The matching single-threaded C++ runtime
-uses its existing non-atomic handler and exception-refcount paths. Rebuild
-libgcc, CRT objects, C++ archives and headers with the new compiler.
+The compiler:
 
-The new target option changes the serialized target-flag layout. BA LTO uses
-minor format 2 on the pinned GCC release, so 16.2 here; GCC 15 inputs used 15.2,
-and older BA GCC 15 inputs 15.1. Cross-version links are rejected in both
-directions before decoding incompatible options/constants.
-Rebuild all earlier modern GCC 15 slim/fat objects and archives, caches and
-application LTO inputs. Native old SDK objects retain the explicit native-only
-boundary described below. Other GCC targets retain their upstream LTO version.
-Use fresh compiler source, host build, runtime build and installation directories
-for this change.
+- **Ported to GCC 16.2.** The first port was to GCC 15.3. Moving on to 16.2
+  needed only fixes for the warnings GCC 16 reports in the backend.
+- **Trap instruction.** `__builtin_trap` emits `b.trap 0`, as above.
+- **Hardware atomics are optional**, and off for JN51xx, as above.
+- **Callbacks through nested functions.** With the 16 register ABI, r15 is
+  both a callee saved register and the static chain. A nested function
+  trampoline writes r15 before jumping to the nested function, so a caller
+  that kept a value in r15 across an indirect call lost it. Indirect calls now
+  treat r15 as written by the call. This protects code built with this
+  compiler; a library built with the vendor compiler that calls a trampoline
+  can still lose its r15 value.
+- **LTO version.** The new atomics option changes the target options stored in
+  LTO objects, so the BA target uses its own LTO minor version. Linking LTO
+  objects from another compiler version fails with a version error instead of
+  misreading them. Other targets keep upstream's version.
 
-```sh
-python3 tools/check-target-capabilities.py \
-    --new "$BUILD_ROOT/install" --previous "$PREVIOUS_GCC15_PREFIX" \
-    --tools "$VENDOR_TOOLCHAIN/bin" --worker-prefix "$WORKER_PREFIX_JSON" \
-    --output "$BUILD_ROOT/capability-checks"
-```
+The linker, built from the vendor binutils 2.22 source with two patches:
 
-See `tests/target-capabilities/README.md` for the early compiler-only checks and
-the separate missing-provider link control after runtime installation.
+- **Merged string sections**
+  ([`binutils-merge-relax.patch`](patches/binutils-merge-relax.patch)).
+  During relaxation the linker added the output section's address twice for
+  local symbols in merged string sections. A large negative addend could then
+  look small enough for a short instruction, and the final link failed with an
+  `R_BA_16` relocation overflow. The patch computes the offset inside the
+  merged section first and adds the section address once.
+- **Exception frame tables**
+  ([`binutils-eh-frame-relax.patch`](patches/binutils-eh-frame-relax.patch)).
+  When relaxation shrank the call frame instructions in `.eh_frame`, the linker
+  still wrote each frame's address range at its old offset. The write could
+  land on the next frame's augmentation length, and exceptions then crashed
+  in the unwinder. The patch writes each range at its final position.
 
-## Indirect callbacks
+## Tests
 
-The 16-register ABI uses the call-saved r15 as the static chain. A nested-function
-trampoline changes it before entering the nested body. Newly compiled indirect
-callers now model that hidden write explicitly, allowing the allocator and normal
-frame/CFI machinery to preserve their live values and incoming r15. Direct calls,
-other register conventions and the existing indirect sibling-call prohibition
-remain unchanged.
+The build runs the static checks itself. The scripts below go further and
+take every input explicitly; each writes its results to an output directory
+that must not exist yet.
 
-This mitigation protects newly compiled callers. An already compiled legacy SDK
-or library caller receiving a nested-function trampoline still has the inherited
-hazard. Ordinary mixed old/new calls remain a separate ABI check.
-`tests/callbacks/README.md` documents the finite defined reproduction, argument,
-unwind, mixed-call and frame controls, plus native/slim-LTO runtime-service tests.
+| Script | What it checks | Needs |
+| --- | --- | --- |
+| [`check-abi.py`](tools/check-abi.py) | Layouts and mixed calls against the vendor compiler, optionally with SDK and firmware headers | Vendor toolchain |
+| [`check-merge-relax.py`](tools/check-merge-relax.py) | The merged string section fix, against the original linker | Vendor toolchain, simulator |
+| [`check-eh-frame-relax.py`](tools/check-eh-frame-relax.py) | The exception frame fix, against the original linker | Vendor toolchain |
+| [`check-target-capabilities.py`](tools/check-target-capabilities.py) | Atomics defaults and options, and LTO version checks | Vendor tools; optionally a GCC 15 build from before the atomics option |
+| [`check-callbacks.py`](tools/check-callbacks.py) | r15 across trampolines, mixed old and new calls, unwinding | Vendor compiler, an earlier modern compiler, simulator, linker script |
+| [`check-runtime-services.py`](tools/check-runtime-services.py) | C++ runtime paths that the atomics policy changed | Simulator, linker script, the exit wrapper `check-callbacks.py` builds |
 
-## Firmware integration
+The simulator is any BA2 instruction set simulator with the command line these
+scripts use (`--profile`, `--max-steps` and `--result`). The one used for the
+results in `QUALIFICATION.md` is a BA2 port of
+[or1ksim](https://github.com/openrisc/or1ksim) that isn't published yet, so
+those runs can't be reproduced from public sources today. Most scripts accept
+`--worker-prefix`, a JSON list of arguments ending in `--`, to run each step
+through another command, such as a job queue.
 
-`integration/sdk-inline.patch` is the consumer build-system change for the
-sensor source at `54b6606a11bfa8af50d4fcb3f1630f866550540e`. Its SDK headers
-use GNU89 extern-inline with old GCC and C99 inline with newer GCC. The patch
-selects the matching semantics and C99 for modern compiler builds, retaining
-the legacy compiler's behavior. Modern builds also select CMake's matching
-compiler archive wrappers so slim LTO archives have a usable symbol index.
-Apply it to an isolated source export or
-review it for the maintained consumer repository.
+[`tests/callbacks/README.md`](tests/callbacks/README.md) and
+[`tests/target-capabilities/README.md`](tests/target-capabilities/README.md)
+describe those two groups in more detail.
 
-```sh
-python3 tools/snapshot-firmware.py "$FIRMWARE_REPOSITORY" \
-    54b6606a11bfa8af50d4fcb3f1630f866550540e "$BUILD_ROOT/firmware"
-patch -d "$BUILD_ROOT/firmware" -p1 < integration/sdk-inline.patch
-python3 tools/check-abi.py --old "$VENDOR_TOOLCHAIN" --new "$BUILD_ROOT/install" \
-    --output "$BUILD_ROOT/sdk-abi" --sdk "$JN5169_SDK_DIR" \
-    --firmware "$BUILD_ROOT/firmware"
-```
+## License
 
-Set `BA2_TOOLCHAIN_DIR` to the new installation and use the firmware's normal
-board presets and explicit version/public-key inputs. Begin with
-`-DOSEN_APPLICATION_LTO=OFF -DCMAKE_EXE_LINKER_FLAGS=-fno-use-linker-plugin`.
-This selects native code from the SDK's old fat LTO archives. A modern LTO
-build must use the firmware's native-SDK archive preparation and clear that
-linker-plugin override. Keep all firmware features enabled when comparing
-image sizes. Preserve a failed size/reserve result as a measurement.
-
-The BA backend now emits `b.trap 0` for `__builtin_trap`, including compiler
-generated invalid-path traps. This is the processor exception documented in
-section 9.5.1 of the [JN5169 data sheet](https://www.nxp.com/docs/en/data-sheet/JN5169.pdf).
-It avoids pulling the vendor C library's simulator abort and syscall chain.
-The consuming firmware must own the trap vector; the sensor already has
-`vTrapHandler` in its exception entries.
-
-Layout equality, successful assembly and mixed relocatable links are static
-checks. Target execution, interrupt behavior and radio/SDK operation require
-separate qualification before deployment. The runtime installation is a
-single JN51xx variant. Generic BA2 CPU configurations are not qualified by it.
-The recorded build checks and image sizes are in `QUALIFICATION.md`.
+The combined work is GPL 3.0 or later ([`COPYING3`](COPYING3)). Each file's
+own notice is authoritative. GCC's runtime library exception
+([`COPYING.RUNTIME`](COPYING.RUNTIME)) covers only the files whose notice
+grants it, and five of the BA runtime files came from the vendor without any
+notice. If you distribute firmware or binaries built with this toolchain, read
+[`PROVENANCE.md`](PROVENANCE.md) first; it also says where the backend came
+from and what was changed.
