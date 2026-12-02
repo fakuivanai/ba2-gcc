@@ -209,8 +209,9 @@ results in `QUALIFICATION.md` is a BA2 port of
 those runs can't be reproduced from public sources today.
 
 `--worker-prefix` is the path of a JSON file holding a command, as a list of
-arguments ending in `--`, that runs each step, such as a job queue client. The
-scripts insert `--label LABEL --` before the step's own command, so the
+arguments ending in `--`, that wraps the compile, link and simulator steps,
+such as a job queue client; version queries and some inspections run directly.
+The scripts insert `--label LABEL --` before the step's own command, so the
 command must accept that. The two linker checks require it; the callback,
 runtime services and capability checks take it optionally; `check-abi.py`
 doesn't use one.

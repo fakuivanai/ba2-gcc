@@ -44,18 +44,19 @@ also failed at run time with GCC 15.3. The failures:
 - **`fprintf-2.c`** fails in seven runs, as it does with GCC 15.3. These are
   the remaining C failures.
 - **`pr61636-2.C`** fails in three runs, as it does with GCC 15.3. It expects
-  an empty closure to have the host's size, but BA2 rounds every structure up
-  to at least four bytes. With that minimum lowered, it passes. This is a test
-  assumption, not a code generation bug.
+  an empty closure to take one byte, but the default BA2 layout gives it four.
+  With `-mstructure-size-boundary=8` it passes. This is a test assumption, not
+  a code generation bug.
 - **`vla15.C`** ran past the simulator's step limit, so it counts as
   UNRESOLVED.
 - Four C++ FAIL lines are scans of the compiler's IPA dumps (`pr60640-4.C`
   three times, `pr67056.C` once). The same builds compiled and ran correctly;
   only the expected text in the dump didn't match.
-- The other C++ failures are compile or diagnostic checks: the tests need
-  hosted library headers the freestanding libstdc++ lacks (`<vector>`,
-  `std::make_unique`), C++26 reflection (`<meta>`, ten failures), or a
-  particular warning.
+- The other C++ failures are compile or diagnostic checks. They include tests
+  that need parts of the hosted library the freestanding libstdc++ lacks
+  (`<vector>`, `std::make_unique`), C++26 reflection (`<meta>`, ten failures),
+  a particular warning, and a variadic thunk the backend doesn't support
+  (`pr81812.C`).
 
 The other groups of the GCC test suite haven't run.
 
