@@ -1,44 +1,85 @@
-# Source provenance
+# Provenance
 
-The maintained backend starts with `gcc-4.7.4-ba-r36379.tar.xz` from
+## The backend
+
+The BA backend in `gcc/config/ba`, `gcc/common/config/ba` and
+`libgcc/config/ba` starts from `gcc-4.7.4-ba-r36379.tar.xz` in
 [GravisZro/BA2-toolchain at 077e3c7](https://github.com/GravisZro/BA2-toolchain/tree/077e3c7483dd3af8f4f5a27af5700afdc5211348).
-`sources.json` records the immutable archive hash. The backend source credits
-Damjan Lampret, Matjaz Breskvar and Uros Bizjak, including Beyond Semiconductor
-email addresses. The files retain their original copyright notices and license
-terms. This source does not support attributing the backend to Silicon Labs.
+[`sources.json`](sources.json) records the archive's SHA256. The backend
+credits Damjan Lampret, Matjaz Breskvar and Uros Bizjak of Beyond
+Semiconductor. The files keep their original copyright notices and license
+terms.
 
-The original backend files have GPL version 1-or-later, 2-or-later or 3-or-later
-notices. The combined port is distributed under GPL-3.0-or-later. Runtime files
-retain their GCC runtime library exception where specified. See `COPYING3`
-and `COPYING.RUNTIME`; individual file notices remain authoritative.
+The vendor archive also touches GCC outside the backend:
 
-The port targets the GNU GCC source release pinned in `sources.json`.
-It does not contain the full GCC source, vendor SDK, Zigbee archives, assembler,
-linker, downloaded archives or compiler build products. Users supply the vendor
-SDK and tools separately under their applicable licenses.
+- Comparing it with GCC 4.7.4 through the archive's own `MD5SUMS` finds one
+  changed core file, `gcc/combine.c`, which widens a constant substitution.
+  Upstream GCC already has this fix (checked in GCC 15.3's `gcc/combine.cc`),
+  so the port doesn't carry it.
+- The vendor added fast paths to `libgcc/longlong.h` that use the BA carry and
+  high multiply instructions. The JN51xx configuration doesn't have them, so
+  the port uses GCC's generic routines.
 
-The linker correction uses the same repository's pinned
-`binutils-2.22-ba-r33675.tar.xz`. `sources.json` records its archive hash and the
-original, merge-only and final `bfd/elfxx-ba.c` hashes, original/final
-`bfd/elfxx-ba.h` hashes and both patch hashes. The first maintained patch corrects
-local merged-symbol address normalization during relaxation. The second tracks
-synthetic exception-frame range-field locations across fragment relaxation.
-The first patch remains unchanged and is applied before the second. The full source
-and its copyright/license notices stay in the verified external archive.
-The linker is rebuilt from that source; the assembler and remaining vendor
-utilities are unchanged.
+No other vendor change to GCC is applied.
 
-Comparison against the vendor archive's original GCC 4.7.4 `MD5SUMS` found one
-changed GCC core implementation file, `gcc/combine.c`. Its widened constant
-substitution fix is already in GCC 15.3's `gcc/combine.cc`. The vendor additions
-to `libgcc/longlong.h` provide BA instruction fast paths. GCC's generic routines
-remain the initial JN5169 implementation, which lacks carry and high-multiply
-instructions. The port does not apply unrelated vendor core patches.
+Besides copying the backend in, [`tools/apply-port.py`](tools/apply-port.py)
+registers the target with GCC and sets a BA specific LTO minor version in
+`gcc/lto-streamer.h`. Other targets keep upstream's version.
 
-The maintained GCC integration also selects a BA-only LTO minor version in
-`gcc/lto-streamer.h` through `tools/apply-port.py`, after importing the target
-configuration. The non-BA default remains upstream's value. The callback and
-capability fixtures are original regression controls, except the explicitly
-provenance-marked unsigned derivative of GCC's `nestfunc-3.c`. The EH fixture is
-an original small reproducer for the pinned backend's FDE relaxation contract;
-its checker reads ELF32 layouts from the corresponding standard record format.
+## The linker
+
+The linker is rebuilt from `binutils-2.22-ba-r33675.tar.xz` in the same
+repository and commit. The source and its notices stay in that archive, which
+the build downloads and checks by hash. Two patches in [`patches/`](patches)
+change `bfd/elfxx-ba.c` and `bfd/elfxx-ba.h`, applied in this order:
+
+1. `binutils-merge-relax.patch` fixes local symbol addresses in merged
+   sections during relaxation.
+2. `binutils-eh-frame-relax.patch` tracks where the exception frame address
+   ranges end up when relaxation moves them.
+
+`sources.json` records the archive's hash, both patches' hashes, and the hashes
+of the two files at each step. The build refuses any
+other combination. The assembler and the other binutils programs are the
+vendor's, unchanged.
+
+## Tests
+
+The test programs are written for this project, except
+`tests/callbacks/nestfunc-unsigned.c`, which adapts GCC's `nestfunc-3.c`.
+[`tests/callbacks/README.md`](tests/callbacks/README.md) links the original and
+says what changed.
+
+## What isn't here
+
+GCC and binutils sources, the vendor toolchain, the NXP SDK and its Zigbee
+libraries, and build products. Users get the vendor toolchain and the SDK
+themselves, under their own licenses.
+
+## Modifications
+
+This repository is a modified version of the vendor backend and of the
+vendor linker source. The first version, a port to GCC 15.3, is dated
+13 November 2026, and the move to GCC 16.2 is dated 17 November 2026. The Git history records each change and its date; the
+README summarizes them.
+
+## License
+
+The original backend files carry GPL notices for version 1 or later, 2 or later
+and 3 or later, and keep them. The linker patches modify binutils source under
+GPL 2 or later. The combined port is distributed under GPL 3.0 or later
+([`COPYING3`](COPYING3)). Files written for this project that have no notice of
+their own, such as the tools, the tests, the Nix recipe and the documentation,
+are also GPL 3.0 or later. Each file's own notice is authoritative.
+
+GCC's runtime library exception ([`COPYING.RUNTIME`](COPYING.RUNTIME)) applies
+only to files whose notice grants it. Five BA runtime files have no copyright or
+license notice, in the vendor archive or here:
+
+- `libgcc/config/ba/ba.S` (software multiply and divide)
+- `libgcc/config/ba/crti.S` and `libgcc/config/ba/crtn.S`
+- `libgcc/config/ba/sfp-machine.h`
+- `libgcc/config/ba/t-ba`
+
+Whether the exception covers these files, and so code linked with them, is
+unresolved.
