@@ -6,6 +6,10 @@ against GCC 15.3 and then moved to GCC 16.2; each version has its own section.
 Unless a section says otherwise, programs ran on a BA2 instruction set
 simulator (a BA2 port of or1ksim, not published yet), not on hardware.
 
+Commit hashes refer to this repository's published history. Before publication,
+an internal notes file was removed from every commit; the builds named here
+were made from the same sources plus that file.
+
 ## GCC 16.2
 
 ### Every build
@@ -17,7 +21,7 @@ the plain scripts produce the same `.text` for `tests/codegen.c`.
 
 ### GCC test suite
 
-Four groups of the GCC test suite ran on the plain build of commit `ee293bd`,
+Four groups of the GCC test suite ran on the plain build of commit `61a727c`,
 with up to 750 million simulated instructions and 180 seconds per compile or
 run, in 18,218 simulator runs. The later commits up to this one leave the
 backend and linker sources unchanged. They add the Nix recipe and
@@ -62,7 +66,7 @@ The other groups of the GCC test suite haven't run.
 
 ### Focused checks
 
-With the Nix build of commit `2a32567`, the ten callback programs, both
+With the Nix build of commit `126a2bc`, the ten callback programs, both
 variants of the C++ runtime services program, and the missing atomics helper
 check pass (see [`tests/`](tests)). The original merged string section
 reproducer, `20030928-1.c`, passes in all eight ways of building it.
@@ -82,7 +86,7 @@ uses, not the whole compiler.
   boards, slept and woke with retained memory, and applied authenticated delta
   updates. A separate run on the chip passed the cryptographic known answer
   tests.
-- **Field.** The release built with the Nix build of `2a32567` has run on
+- **Field.** The release built with the Nix build of `126a2bc` has run on
   deployed devices since late November 2026.
 
 ## GCC 15.3
