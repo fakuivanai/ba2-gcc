@@ -6,29 +6,33 @@ carries its BA backend forward to current GCC and keeps it compatible with the
 NXP SDK: the same ABI and data layout, linking against the SDK's existing
 libraries.
 
-The repository holds the target sources and the scripts that build the
-toolchain. The scripts download GCC and the vendor binutils at the versions
-pinned in [`sources.json`](sources.json) and check them by hash. Nothing from
-GCC, binutils or the SDK is copied in.
+The repository holds the BA backend adapted from the vendor's GCC 4.7.4, two
+patches to the vendor linker, one test adapted from GCC's test suite, and the
+scripts that build the toolchain. The scripts download the full GCC and vendor
+binutils sources at the versions pinned in [`sources.json`](sources.json) and
+check them by hash. The vendor toolchain and the SDK aren't included.
 
 ## Status
 
-The firmware of a set of battery powered JN5169 Zigbee sensors has been built
-with this compiler, with every feature enabled and with link time optimization,
-and has run on deployed devices since late November 2026.
+The firmware of a set of battery powered JN5169 Zigbee sensors is built with
+this compiler, with every feature enabled and with link time optimization, and
+has run on deployed devices since late November 2026.
 
 What has been checked, and how, is in [`QUALIFICATION.md`](QUALIFICATION.md).
 In short:
 
-- Every build checks that data layout and the calling convention match the
-  vendor compiler, and that objects from both compilers link together.
+- Every build compares data layouts with the vendor compiler and links objects
+  from both compilers together. The calling convention was checked separately,
+  by reviewing the generated assembly and by running mixed calls on a
+  simulator.
 - Selected groups of the GCC test suite (C execute, C++ execute and torture,
   stack alignment) ran on a BA2 instruction set simulator, with GCC 16.2 and
   with GCC 15.3, the version this port pinned before. The known failures are
   listed there.
-- Firmware built with it passed bench trials on JN5169 boards.
-- Only the JN51xx configuration (`-mcpu=jn51xx`, ABI 3) is built and tested.
-  The other BA2 CPUs the backend knows about are not.
+- Firmware built with GCC 16.2 passed bench trials on JN5169 boards.
+- Only the JN51xx runtime (`-mcpu=jn51xx`, ABI 3) is built, and only JN51xx
+  code has been run. For the other BA2 CPUs, only the atomics code generation
+  and LTO links are checked.
 
 ## What you need
 
@@ -181,25 +185,33 @@ The linker, built from the vendor binutils 2.22 source with two patches:
 ## Tests
 
 The build runs the static checks itself. The scripts below go further and
-take every input explicitly; each writes its results to an output directory
-that must not exist yet.
+take every input explicitly. Each writes its results to an output directory;
+most require it to be new or empty.
 
 | Script | What it checks | Needs |
 | --- | --- | --- |
-| [`check-abi.py`](tools/check-abi.py) | Layouts and mixed calls against the vendor compiler, optionally with SDK and firmware headers | Vendor toolchain |
-| [`check-merge-relax.py`](tools/check-merge-relax.py) | The merged string section fix, against the original linker | Vendor toolchain, simulator |
-| [`check-eh-frame-relax.py`](tools/check-eh-frame-relax.py) | The exception frame fix, against the original linker | Vendor toolchain |
-| [`check-target-capabilities.py`](tools/check-target-capabilities.py) | Atomics defaults and options, and LTO version checks | Vendor tools; optionally a GCC 15 build from before the atomics option |
+| [`check-abi.py`](tools/check-abi.py) | Layouts against the vendor compiler, and links of mixed objects, optionally with SDK and firmware headers | Vendor toolchain |
+| [`check-merge-relax.py`](tools/check-merge-relax.py) | The merged string section fix, against the original linker (`--baseline-linker`) | Vendor toolchain, simulator, worker command |
+| [`check-eh-frame-relax.py`](tools/check-eh-frame-relax.py) | The exception frame fix, against the original linker | Vendor assembler, original and patched linkers, worker command |
+| [`check-target-capabilities.py`](tools/check-target-capabilities.py) | Atomics defaults and options, and LTO version checks | Vendor tools, a GCC 15 build from before the atomics option |
 | [`check-callbacks.py`](tools/check-callbacks.py) | r15 across trampolines, mixed old and new calls, unwinding | Vendor compiler, an earlier modern compiler, simulator, linker script |
 | [`check-runtime-services.py`](tools/check-runtime-services.py) | C++ runtime paths that the atomics policy changed | Simulator, linker script, the exit wrapper `check-callbacks.py` builds |
 
-The simulator is any BA2 instruction set simulator with the command line these
-scripts use (`--profile`, `--max-steps` and `--result`). The one used for the
+The simulator is any BA2 instruction set simulator that takes `--max-steps N`
+and `--result FILE` (and `--profile NAME` for the callback and runtime checks)
+and writes the result as JSON: `status` (`exit` when the program ended
+normally), `exit_code`, and `registers`, which the merged string check reads r8
+from. The callback and runtime checks use the `compiler` profile, and their
+linker script must match that profile's memory map. The simulator used for the
 results in `QUALIFICATION.md` is a BA2 port of
 [or1ksim](https://github.com/openrisc/or1ksim) that isn't published yet, so
-those runs can't be reproduced from public sources today. Most scripts accept
-`--worker-prefix`, a JSON list of arguments ending in `--`, to run each step
-through another command, such as a job queue.
+those runs can't be reproduced from public sources today.
+
+`--worker-prefix` is the path of a JSON file holding a command, as a list of
+arguments ending in `--`, that runs each step, such as a job queue client. The
+scripts insert `--label LABEL --` before the step's own command, so the
+command must accept that. The two linker checks require it; the others take it
+optionally.
 
 [`tests/callbacks/README.md`](tests/callbacks/README.md) and
 [`tests/target-capabilities/README.md`](tests/target-capabilities/README.md)

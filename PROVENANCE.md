@@ -50,23 +50,26 @@ The test programs are written for this project, except
 [`tests/callbacks/README.md`](tests/callbacks/README.md) links the original and
 says what changed.
 
-## What isn't here
+## What is and isn't here
 
-GCC and binutils sources, the vendor toolchain, the NXP SDK and its Zigbee
-libraries, and build products. Users get the vendor toolchain and the SDK
-themselves, under their own licenses.
+The repository holds the adapted backend, the adapted GCC test above, and the
+two linker patches, which quote the vendor binutils source around each change.
+The full GCC and binutils sources are downloaded at build time. The vendor
+toolchain, the NXP SDK and its Zigbee libraries, and build products aren't
+here; users get the vendor toolchain and the SDK themselves, under their own
+licenses.
 
 ## Modifications
 
 This repository is a modified version of the vendor backend and of the
 vendor linker source. The first version, a port to GCC 15.3, is dated
-13 November 2026, and the move to GCC 16.2 is dated 17 November 2026. The Git history records each change and its date; the
-README summarizes them.
+13 November 2026, and the move to GCC 16.2 is dated 17 November 2026. The Git
+history records each change and its date; the README summarizes them.
 
 ## License
 
-The original backend files carry GPL notices for version 1 or later, 2 or later
-and 3 or later, and keep them. The linker patches modify binutils source under
+The backend files that came with a notice carry GPL notices for version 1 or
+later, 2 or later and 3 or later, and keep them. The linker patches modify binutils source under
 GPL 2 or later. The combined port is distributed under GPL 3.0 or later
 ([`COPYING3`](COPYING3)). Files written for this project that have no notice of
 their own, such as the tools, the tests, the Nix recipe and the documentation,
@@ -82,4 +85,5 @@ license notice, in the vendor archive or here:
 - `libgcc/config/ba/t-ba`
 
 Whether the exception covers these files, and so code linked with them, is
-unresolved.
+unresolved. One compiler file, the build fragment `gcc/config/ba/t-ba`, has no
+notice either.
