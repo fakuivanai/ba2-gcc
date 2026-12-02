@@ -15,7 +15,6 @@ parser.add_argument('--old', type=Path, required=True, help='Vendor toolchain pr
 parser.add_argument('--new', type=Path, required=True, help='Modern toolchain prefix')
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--sdk', type=Path, help='Prepared JN5169 SDK for layout checks')
-parser.add_argument('--firmware', type=Path, help='Firmware source for its zcl_options.h')
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 output = args.output.resolve()
@@ -98,19 +97,15 @@ for label, installation in [('old', args.old), ('new', args.new)]:
 if (output / 'old-single-float.bin').read_bytes() != (output / 'new-single-float.bin').read_bytes():
     raise SystemExit('Single-float layout differs')
 results['single_float_layout'] = 'identical'
-if bool(args.sdk) != bool(args.firmware):
-    raise SystemExit('--sdk and --firmware must be supplied together')
 if args.sdk:
-    sdk_flags = ['-DEMBEDDED', '-DPDM_NO_RTOS', '-DJENNIC_CHIP_FAMILY=JN516x',
+    sdk_flags = ['-iquote', str(sources),
+        '-DEMBEDDED', '-DPDM_NO_RTOS', '-DJENNIC_CHIP_FAMILY=JN516x',
         '-DJENNIC_CHIP_FAMILY_NAME=_JN516x', '-DJENNIC_CHIP=JN5169',
         '-DJN5169=5169', '-DJN516x=5160', '-DJENNIC_CHIP_NAME=_JN5169',
         '-DJENNIC_CHIP_FAMILY_JN516x', '-DJENNIC_MAC_MiniMacShim',
-        '-DJENNIC_STACK_ZBPro', '-DZBPRO_DEVICE_TYPE_ZED', '-DOSEN_BOARD_PIR=0']
+        '-DJENNIC_STACK_ZBPro', '-DZBPRO_DEVICE_TYPE_ZED']
     for directory in sorted((args.sdk / 'Components').glob('*/Include')):
         sdk_flags.extend(['-isystem', str(directory.resolve())])
-    for directory in ['src/common/include', 'src/osen/include', 'src/platform/include',
-            'src/zigbee/include', 'boards/contact', 'src', 'src/core', 'src/platform']:
-        sdk_flags.extend(['-I', str((args.firmware / directory).resolve())])
     for label, installation in [('old', args.old), ('new', args.new)]:
         destination = output / f'{label}-sdk-layout.o'
         run([installation.resolve() / 'bin/ba-elf-gcc', *flags, *sdk_flags,
