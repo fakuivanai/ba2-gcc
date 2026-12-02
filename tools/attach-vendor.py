@@ -70,7 +70,7 @@ if headers.is_symlink() and headers.resolve() == legacy_headers.resolve():
     headers.unlink()
 headers.mkdir(parents=True, exist_ok=True)
 # The vendor installation mixes newlib C and libstdc++ headers in one folder.
-# Retain newlib's .h files and its C-only subdirectories. GCC 15 supplies C++.
+# Retain newlib's .h files and its C-only subdirectories. The new GCC supplies C++.
 for source in legacy_headers.iterdir():
     if ((source.is_file() and source.suffix == '.h' and source.name != 'cxxabi.h')
             or source.name in {'machine', 'sys', 'rpc'}):

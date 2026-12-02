@@ -1,6 +1,6 @@
 /* Adapted from the BA vendor backend in gcc-4.7.4-ba-r36379.tar.xz.
    Source: https://github.com/GravisZro/BA2-toolchain/blob/077e3c7483dd3af8f4f5a27af5700afdc5211348/gcc-4.7.4-ba-r36379.tar.xz
-   Original copyright and license follow. */
+   The vendor file has no copyright or license notice; see PROVENANCE.md. */
 #define _FP_W_TYPE_SIZE		32
 #define _FP_W_TYPE		unsigned long
 #define _FP_WS_TYPE		signed long
