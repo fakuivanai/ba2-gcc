@@ -19,8 +19,10 @@ the plain scripts produce the same `.text` for `tests/codegen.c`.
 
 Four groups of the GCC test suite ran on the plain build of commit `ee293bd`,
 with up to 750 million simulated instructions and 180 seconds per compile or
-run, in 18,218 simulator runs. The later commits up to this one add the Nix
-recipe and documentation and don't change the compiler.
+run, in 18,218 simulator runs. The later commits up to this one leave the
+backend and linker sources unchanged. They add the Nix recipe and
+documentation, and make the installed `ar`, `nm` and `ranlib` wrappers name
+an absolute `bash` instead of `/usr/bin/env bash`.
 
 | Group | PASS | FAIL | UNRESOLVED | UNSUPPORTED | XFAIL |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -29,8 +31,8 @@ recipe and documentation and don't change the compiler.
 | C++ torture | 9,889 | 22 | 15 | 626 | 105 |
 | C++ stack alignment | 148 | 0 | 0 | 72 | 0 |
 
-These count result lines, not programs. Every program that fails at run time
-also fails with GCC 15.3. The failures:
+These count result lines, not programs. The two tests that fail at run time
+also failed at run time with GCC 15.3. The failures:
 
 - **`va-arg-24.c`**, new with GCC 16, fails to link in one of its eight builds
   (`-O2 -flto -fuse-linker-plugin -fno-fat-lto-objects`): an `R_BA_16_PCREL`
@@ -47,9 +49,13 @@ also fails with GCC 15.3. The failures:
   assumption, not a code generation bug.
 - **`vla15.C`** ran past the simulator's step limit, so it counts as
   UNRESOLVED.
-- The other C++ failures don't compile: the tests need hosted library headers
-  the freestanding libstdc++ lacks (`<vector>`, `std::make_unique`), C++26
-  reflection (`<meta>`, ten failures), or a particular warning.
+- Four C++ FAIL lines are scans of the compiler's IPA dumps (`pr60640-4.C`
+  three times, `pr67056.C` once). The same builds compiled and ran correctly;
+  only the expected text in the dump didn't match.
+- The other C++ failures are compile or diagnostic checks: the tests need
+  hosted library headers the freestanding libstdc++ lacks (`<vector>`,
+  `std::make_unique`), C++26 reflection (`<meta>`, ten failures), or a
+  particular warning.
 
 The other groups of the GCC test suite haven't run.
 
@@ -67,13 +73,14 @@ separate from the smaller `tests/abi/sdk-layout.c` probe.
 ### Hardware
 
 A JN5169 Zigbee sensor firmware, for battery powered contact and motion
-sensors, is built with this compiler, with application LTO and every feature
-enabled. That firmware is one program: it exercises the code paths it uses,
-not the whole compiler.
+sensors, is built with this compiler, in its production configurations with
+application LTO. That firmware is one program: it exercises the code paths it
+uses, not the whole compiler.
 
-- **Bench.** Built with GCC 16.2 from this port, it booted on bench boards,
-  slept and woke with retained memory, passed its cryptographic known answer
-  tests and applied authenticated delta updates.
+- **Bench.** Built with GCC 16.2 from this port, signed images booted on bench
+  boards, slept and woke with retained memory, and applied authenticated delta
+  updates. A separate run on the chip passed the cryptographic known answer
+  tests.
 - **Field.** The release built with the Nix build of `2a32567` has run on
   deployed devices since late November 2026.
 
@@ -174,6 +181,7 @@ the same object with the patched linker fixed it, and both variants now pass.
 - Unwinding asynchronously from inside an epilogue is untested.
 - The `va-arg-24.c` slim LTO link failure with GCC 16.2.
 - Only the JN51xx runtime is built, and only JN51xx code has been run. For the
-  other BA2 CPUs, only the atomics code generation and LTO links are checked.
+  other BA2 CPUs, the checks only compile atomics for BA21, BA22 and BA25 and
+  link bare LTO objects for BA22.
 - The simulator isn't published, so the simulator results can't be reproduced
   from public sources yet.
