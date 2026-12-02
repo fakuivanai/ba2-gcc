@@ -71,11 +71,12 @@ atomics were turned off for JN51xx: registering terminate and new handlers,
 static local initialization, and capturing, copying, rethrowing and destroying
 an `exception_ptr`. It includes only `<new>` and `<exception>`. Run it as native
 code and with slim LTO, using the exit wrapper object the callback checker
-built:
+built in its output directory:
 
 ```sh
 python3 tools/check-runtime-services.py \
-  --prefix "$NEW_PREFIX" --model "$SIMULATOR" --wrapper "$WRAPPER" \
+  --prefix "$NEW_PREFIX" --model "$SIMULATOR" \
+  --wrapper "$OUTPUT/native-wrapper/wrapper.o" \
   --linker-script "$LINKER_SCRIPT" --output "$RUNTIME_OUTPUT"
 ```
 

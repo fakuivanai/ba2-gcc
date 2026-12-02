@@ -22,10 +22,11 @@ python3 tools/check-target-capabilities.py \
   --tools "$VENDOR_TOOLCHAIN/bin" --output "$OUTPUT"
 ```
 
-`--previous` is optional. It must be a GCC 15 build of this port from before
-the atomics option, not the vendor GCC 4.7. `--tools` is the directory with
-the vendor `ba-elf-objcopy` and `ba-elf-nm`. The output directory must not
-exist yet. `--worker-prefix` works as in the other checkers.
+`--previous` must be a GCC 15 build of this port from before the atomics
+option, not the vendor GCC 4.7; this run needs it for the cross version LTO
+links. `--tools` is the directory with the vendor `ba-elf-objcopy` and
+`ba-elf-nm`. The output directory must not exist yet. `--worker-prefix` works
+as described in the main README.
 
 The checks:
 

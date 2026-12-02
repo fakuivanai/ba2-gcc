@@ -17,8 +17,10 @@ the plain scripts produce the same `.text` for `tests/codegen.c`.
 
 ### GCC test suite
 
-Four groups of the GCC test suite ran with up to 750 million simulated
-instructions and 180 seconds per compile or run, in 18,218 simulator runs:
+Four groups of the GCC test suite ran on the plain build of commit `ee293bd`,
+with up to 750 million simulated instructions and 180 seconds per compile or
+run, in 18,218 simulator runs. The later commits up to this one add the Nix
+recipe and documentation and don't change the compiler.
 
 | Group | PASS | FAIL | UNRESOLVED | UNSUPPORTED | XFAIL |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -27,44 +29,53 @@ instructions and 180 seconds per compile or run, in 18,218 simulator runs:
 | C++ torture | 9,889 | 22 | 15 | 626 | 105 |
 | C++ stack alignment | 148 | 0 | 0 | 72 | 0 |
 
-These count result lines, not programs. Compared with GCC 15.3, no test fails
-at run time that didn't before. The failures:
+These count result lines, not programs. Every program that fails at run time
+also fails with GCC 15.3. The failures:
 
 - **`va-arg-24.c`**, new with GCC 16, fails to link in one of its eight builds
   (`-O2 -flto -fuse-linker-plugin -fno-fat-lto-objects`): an `R_BA_16_PCREL`
-  relocation to a symbol in the vendor simulator startup object
-  (`crt0.o`) doesn't fit. The other seven builds pass. It looks like a branch
-  range problem in that link rather than code generation, but it is still
+  relocation to a symbol in the vendor simulator startup object (`crt0.o`)
+  doesn't fit. That build counts once as FAIL and once as UNRESOLVED, for the
+  run it couldn't do. The other seven builds pass. It looks like a branch range
+  problem in that link rather than code generation, but the cause is still
   open.
-- **`pr61636-2.C`** is the only C++ test that fails at run time, with both
-  GCC 15.3 and 16.2. It expects an empty closure to have the host's size, but
-  BA2 rounds every structure up to at least four bytes. With that minimum
-  lowered, it passes. This is a test assumption, not a code generation bug.
-- The C++ failures new with GCC 16 all fail to compile: they need hosted
-  library headers the freestanding libstdc++ lacks (`<vector>`,
-  `std::make_unique`), C++26 reflection (`<meta>`), or a particular warning.
-- The remaining failures fail with GCC 15.3 too.
+- **`fprintf-2.c`** fails in seven runs, as it does with GCC 15.3. These are
+  the remaining C failures.
+- **`pr61636-2.C`** fails in three runs, as it does with GCC 15.3. It expects
+  an empty closure to have the host's size, but BA2 rounds every structure up
+  to at least four bytes. With that minimum lowered, it passes. This is a test
+  assumption, not a code generation bug.
+- **`vla15.C`** ran past the simulator's step limit, so it counts as
+  UNRESOLVED.
+- The other C++ failures don't compile: the tests need hosted library headers
+  the freestanding libstdc++ lacks (`<vector>`, `std::make_unique`), C++26
+  reflection (`<meta>`, ten failures), or a particular warning.
 
 The other groups of the GCC test suite haven't run.
 
 ### Focused checks
 
-With the toolchain at the current commit, the ten callback programs, both
+With the Nix build of commit `2a32567`, the ten callback programs, both
 variants of the C++ runtime services program, and the missing atomics helper
 check pass (see [`tests/`](tests)). The original merged string section
 reproducer, `20030928-1.c`, passes in all eight ways of building it.
 
-The data layouts of the SDK's public types match the vendor compiler across 521
-SDK headers compared as C and 520 as C++.
+On the plain build, 521 C types and 520 types shared by C and C++, from 81 SDK
+headers, have the same layout as with the vendor compiler. This comparison is
+separate from the smaller `tests/abi/sdk-layout.c` probe.
 
 ### Hardware
 
 A JN5169 Zigbee sensor firmware, for battery powered contact and motion
 sensors, is built with this compiler, with application LTO and every feature
-enabled. On bench boards it booted, slept and woke with retained memory, passed
-its cryptographic known answer tests and applied authenticated delta updates.
-It has run on deployed devices since late November 2026. That firmware is one
-program: it exercises the code paths it uses, not the whole compiler.
+enabled. That firmware is one program: it exercises the code paths it uses,
+not the whole compiler.
+
+- **Bench.** Built with GCC 16.2 from this port, it booted on bench boards,
+  slept and woke with retained memory, passed its cryptographic known answer
+  tests and applied authenticated delta updates.
+- **Field.** The release built with the Nix build of `2a32567` has run on
+  deployed devices since late November 2026.
 
 ## GCC 15.3
 
@@ -162,6 +173,7 @@ the same object with the patched linker fixed it, and both variants now pass.
   trampoline still loses its r15 value.
 - Unwinding asynchronously from inside an epilogue is untested.
 - The `va-arg-24.c` slim LTO link failure with GCC 16.2.
-- Only the JN51xx configuration is built. The generic BA2 CPUs aren't tested.
+- Only the JN51xx runtime is built, and only JN51xx code has been run. For the
+  other BA2 CPUs, only the atomics code generation and LTO links are checked.
 - The simulator isn't published, so the simulator results can't be reproduced
   from public sources yet.
