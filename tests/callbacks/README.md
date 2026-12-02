@@ -1,91 +1,89 @@
-These fixtures exercise the 16-register callback convention through defined
-unsigned arithmetic and natural register allocation. The small live-value
-control expects 155. The seven volatile inputs total 143 and the captured
-value plus argument total 12. It has no register-bound assembly.
+# Callback tests
 
-`nestfunc-unsigned.c` derives from GCC 15.3.0's
-[`gcc.c-torture/execute/nestfunc-3.c`](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=gcc/testsuite/gcc.c-torture/execute/nestfunc-3.c;hb=releases/gcc-15.3.0).
-The original file SHA256 is
-`36e09b03bf4fb33aff71bf3b149530a02194a8f3955e5d7b210548e1aeb1c8e6`.
-Every `long` type becomes `unsigned long`, so accumulation and subtraction
-have defined wrap behavior. The expected low 32 bits remain `0xbecfcbf5`.
-The original signed-overflow test is not part of these fixtures. The other
-fixtures are original regression controls for this project.
+With the 16 register ABI, r15 is both a callee saved register and the static
+chain. A nested function trampoline loads r15 before it jumps to the nested
+function, so a caller that kept a value in r15 across an indirect call used to
+lose it. These programs check the fix: indirect calls now treat r15 as written
+by the call. Every program uses unsigned arithmetic, so its expected result is
+defined, and none of them pins values to registers by hand.
 
-Run the checker from the repository with explicit compiler, model and linker
-inputs. Its output directory must be fresh and outside the repository and
-compiler prefixes. `NEW_PREFIX` is the compiler under test, `BASELINE_PREFIX`
-is an earlier modern compiler for frame comparison, and `LEGACY_PREFIX` is
-the GCC 4.7 SDK compiler for ordinary mixed calls. The model must implement
-the `--profile`, `--max-steps` and `--result` interface used below.
+| File | What it checks |
+| --- | --- |
+| `trampoline-live-value.c` | Seven values live across a call through a trampoline. Expects 155: the inputs add up to 143, the captured value and the argument to 12. |
+| `nestfunc-unsigned.c` | GCC's own nested function test, in unsigned arithmetic. |
+| `indirect-arguments.c` | Register, stack and variadic arguments, void calls and wide results through indirect calls. |
+| `indirect-frames.c` | The prologue, epilogue and CFI of indirect callers, compared with direct callers. |
+| `unwind-caller.c`, `unwind-main.C` | A C++ exception thrown through a C trampoline. |
+| `lto-cxx.C` | An indirect call in C++ built with slim LTO. |
+| `mixed-main.c`, `mixed-callee.c` | Ordinary calls between objects from the vendor compiler and this one, in both directions, including a stack argument. |
+| `runtime-services.C` | C++ runtime paths that the atomics policy changed (see below). |
+| `exit-wrapper.c` | Returns `main`'s result to the simulator without relying on the SDK's startup code to keep it. |
+
+`nestfunc-unsigned.c` is adapted from GCC 15.3.0's
+[`gcc.c-torture/execute/nestfunc-3.c`](https://gcc.gnu.org/git/?p=gcc.git;a=blob;f=gcc/testsuite/gcc.c-torture/execute/nestfunc-3.c;hb=releases/gcc-15.3.0)
+(SHA256 `36e09b03bf4fb33aff71bf3b149530a02194a8f3955e5d7b210548e1aeb1c8e6`).
+Every `long` became `unsigned long`, so the sums wrap instead of overflowing,
+and the expected low 32 bits are still `0xbecfcbf5`. The other files were
+written for this project.
+
+## Running them
 
 ```sh
 python3 tools/check-callbacks.py \
   --new "$NEW_PREFIX" \
   --baseline "$BASELINE_PREFIX" \
-  --legacy "$LEGACY_PREFIX" \
-  --frontend-dir "$NEW_PREFIX/libexec/gcc/ba-elf/15.3.0" \
-  --model "$MODEL" \
+  --legacy "$VENDOR_TOOLCHAIN" \
+  --frontend-dir "$NEW_PREFIX/libexec/gcc/ba-elf/16.2.0" \
+  --model "$SIMULATOR" \
   --linker-script "$LINKER_SCRIPT" \
-  --worker-prefix "$WORKER_PREFIX_JSON" \
   --output "$OUTPUT"
 ```
 
-The worker prefix is optional for a standalone serial run. During a shared
-campaign, pass the common JSON command array ending in `--`. GNU `timeout`
-runs inside that worker lease, so queue time does not consume the execution
-budget. Target executions default to one million instructions. The default
-flags are `-march=ba2 -mcpu=jn51xx -mredzone-size=4 -fshort-enums`.
+- `--new` is the compiler under test, and `--frontend-dir` is where its `cc1`,
+  `cc1plus` and `lto1` must come from. The checker compares the paths and
+  hashes in the verbose compiler output against them.
+- `--baseline` is an earlier build of this compiler, for comparing frames.
+- `--legacy` is the vendor GCC 4.7 toolchain, for the mixed calls.
+- `--model` is a BA2 instruction set simulator that takes `--profile`,
+  `--max-steps` and `--result`. Each program may run one million instructions.
+- `--linker-script` must place the SDK startup code and the program where the
+  simulator's `compiler` profile expects them.
+- `--worker-prefix`, optionally, is a JSON file holding a command, ending in
+  `--`, that runs each step; the timeout applies inside it, so time spent
+  waiting in a queue doesn't count.
 
-The checker builds the bundled exit wrapper as a native object. It preserves
-main's return code rather than relying on the SDK CRT to keep it through
-finalization. It does not qualify process-exit destructor handling. An explicit
-`--wrapper` object can retain the wrapper used by an earlier qualification.
-The supplied linker script must place the SDK CRT and program in memory
-accepted by the model's compiler profile. The compiler drivers retain their
-configured assembler, linker and runtime dependencies. The checker records
-their verbose logs and hashes the selected runtime archives and CRT objects.
-It does not construct a standalone toolchain.
+The checker compiles the trampoline programs at `-O3` with debug information,
+at `-O3` with aggressive loop options, and with C and C++ slim LTO; the unwind
+programs use `-O2`. A
+program passes when the simulator exits normally and the program returns zero.
 
-The programs cover both implicated O3 configurations, C and C++ slim LTO,
-void and value calls, six register arguments, outgoing stack arguments,
-variadic callbacks, wide returns, exception unwinding through a C trampoline,
-and ordinary old/new calls in both directions. Every expected pass requires a
-zero host execution status and a model result with guest exit zero. Verbose
-compiler logs must identify the expected `cc1`, `cc1plus` and `lto1` paths and
-unchanged hashes. The legacy version query must identify GCC 4.7.
+For `indirect-frames.c` the checker saves the RTL, disassembly, symbol sizes
+and CFI, and reports how much each caller grew. It can't judge whether the CFI
+is right, so its report always says the qualification is incomplete. A person
+has to confirm the r15 save and restore and the CFI at each call, that direct
+calls and ABI 1 are unchanged, and that indirect sibling calls are still never
+emitted.
 
-Frame fixtures also retain expansion and prologue/epilogue RTL, disassembly,
-symbol sizes and CFI. The receipt summarizes code size and recorded CFA growth
-for each caller, and hashes the evidence. Those observations do not certify
-unwind correctness. An independent review must confirm the r15 call clobber,
-save/restore and call-site CFI, the direct-call and ABI1 negative controls,
-and continued rejection of indirect sibling jumps. The checker explicitly
-leaves `qualification_complete` false and records that it has not performed
-this independent review. A zero checker status means its functional and tool
-binding checks passed. Asynchronous epilogue unwinding remains outside these
-controls.
+## C++ runtime services
 
-The caller mitigation protects newly compiled indirect callers. It does not
-repair an already compiled legacy library that receives a nested-function
-trampoline. The ordinary mixed-call controls do not qualify that legacy
-callback path. All results are software-model observations unless a separate
-hardware receipt establishes a narrower physical result.
-
-`runtime-services.C` separately exercises the single-threaded runtime paths
-affected by atomic capability selection: terminate/new-handler registration,
-once-only local static initialization, and exception_ptr capture, copying,
-assignment, rethrow and destruction. It uses `<new>` and `<exception>` only.
-Run its native and slim-LTO controls with the native wrapper object produced
-by the callback checker:
+`runtime-services.C` covers the C++ runtime paths that changed when hardware
+atomics were turned off for JN51xx: registering terminate and new handlers,
+static local initialization, and capturing, copying, rethrowing and destroying
+an `exception_ptr`. It includes only `<new>` and `<exception>`. Run it as native
+code and with slim LTO, using the exit wrapper object the callback checker
+built:
 
 ```sh
 python3 tools/check-runtime-services.py \
-  --prefix "$NEW_PREFIX" --model "$MODEL" --wrapper "$WRAPPER" \
-  --linker-script "$LINKER_SCRIPT" --worker-prefix "$WORKER_PREFIX_JSON" \
-  --output "$RUNTIME_OUTPUT"
+  --prefix "$NEW_PREFIX" --model "$SIMULATOR" --wrapper "$WRAPPER" \
+  --linker-script "$LINKER_SCRIPT" --output "$RUNTIME_OUTPUT"
 ```
 
-This checker requires actual frontend identities, a zero host execution
-status and guest exit zero. Its one-million-instruction and 90-second limits
-apply separately to each program, after acquiring the optional worker lease.
+## What these tests don't cover
+
+- A library built with the vendor compiler that calls a trampoline still loses
+  its r15 value. The fix only covers callers built with this compiler.
+- Unwinding asynchronously from inside an epilogue.
+- Destructors that run at process exit.
+- Hardware. These are simulator results, except where
+  [`QUALIFICATION.md`](../../QUALIFICATION.md) records a run on a JN5169.

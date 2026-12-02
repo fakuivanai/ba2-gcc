@@ -1,172 +1,167 @@
-# GCC 15.3 build qualification
+# Qualification
 
-The C/C++ compilers, JN51xx libgcc and matching freestanding libstdc++/libsupc++
-built from the pinned GCC source. The installed prefix passes the original ABI
-and code-generation probes in this repository. The original build results below
-predate the later simulator campaigns. Those campaigns execute in software.
-Separately bounded physical controls are described below; firmware-wide hardware
-qualification remains outstanding.
+What has been checked, how, and what is still open. The port was first made
+against GCC 15.3 and then moved to GCC 16.2; each version has its own section.
 
-## Static checks
+Unless a section says otherwise, programs ran on a BA2 instruction set
+simulator (a BA2 port of or1ksim, not published yet), not on hardware.
 
-- Generic and actual SDK data layouts match the pinned GCC 4.7.4 compiler
-  byte for byte. Checks include short enums, packed fields, bitfields and the
-  distinct double/long-double behavior under `-msingle-float`.
-- All twelve caller/callee object combinations link at O0, Os and O2.
-  Assembly review agrees on r3-r8 arguments, r3/r4 results, split stack words,
-  varargs save areas, structure returns and `stackstruct` handling.
-- Arithmetic, software-float conversion, packed/volatile access and dynamic
-  stack-frame probes assemble with the vendor tools. Their generated code
-  uses no high general registers or checked JN51xx-disabled instructions.
-- `__builtin_trap` emits the assembler-verified two-byte `b.trap 0` instruction
-  without an abort reference. An archive containing both native and slim LTO
-  objects links using the matching GCC plugin through the installed wrappers.
-- C++20 language and C++23 expected/optional/span probes compile with the
-  matching freestanding headers.
+## GCC 16.2
 
-## Complete firmware builds
+### Every build
 
-Inputs are sensor source `54b6606a11bfa8af50d4fcb3f1630f866550540e` with the
-reviewable `integration/sdk-inline.patch`, its exact submodule pins, prepared
-JN-SW4170 b1840, vendor toolchain 20201219, and the pinned prepared ETL 20.49.0.
-The sensor revision's `sdk/dependencies.json` and Nix recipes determine those
-external inputs. Qualification uses version `0x00020140`, build date `20261113`
-and RFC 8032 test public key
-`d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a`.
-These are build fixtures, not release inputs for deployed sensors.
+The build checks data layout and mixed calls against the vendor compiler,
+compiles the C++20 and C++23 library programs, and links an archive that mixes
+native and slim LTO objects (see the README's build steps). The Nix recipe and
+the plain scripts produce the same `.text` for `tests/codegen.c`.
 
-Management, helpers, diagnostics, delta OTA and recovery stay enabled. Both
-build modes pass the normal 2,048-byte reserve and all existing runtime/startup,
-scheduler ownership, RAM/stack and protected-prefix linkage checks.
+### GCC test suite
 
-| Board | Application LTO | Body bytes | Free bytes |
-| --- | --- | ---: | ---: |
-| Contact | Off | 252,912 | 7,536 |
-| PIR | Off | 256,160 | 4,288 |
-| Contact | On | 246,864 | 13,584 |
-| PIR | On | 249,664 | 10,784 |
+Four groups of the GCC test suite ran with up to 750 million simulated
+instructions and 180 seconds per compile or run, in 18,218 simulator runs:
 
-The native mode disables the linker plugin for legacy fat SDK archives. The
-LTO mode uses the consumer's prepared native SDK archives and optimizes only
-its selected application objects. No field limits or features were removed.
+| Group | PASS | FAIL | UNRESOLVED | UNSUPPORTED | XFAIL |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C execute | 26,603 | 8 | 1 | 125 | 0 |
+| C++ execute | 9,344 | 26 | 13 | 772 | 13 |
+| C++ torture | 9,889 | 22 | 15 | 626 | 105 |
+| C++ stack alignment | 148 | 0 | 0 | 72 | 0 |
 
-## Linker execution regression
+These count result lines, not programs. Compared with GCC 15.3, no test fails
+at run time that didn't before. The failures:
 
-Compiler-test simulation exposed the inherited vendor linker's merge-section
-relaxation defect using GCC execute test `20030928-1.c`. Both the original
-compiler and the GCC 15 port produced affected objects. The corrected linker
-links those unchanged objects, and both resulting programs exit successfully
-in the BA2 test model. The compiler backend is unchanged by this correction.
+- **`va-arg-24.c`**, new with GCC 16, fails to link in one of its eight builds
+  (`-O2 -flto -fuse-linker-plugin -fno-fat-lto-objects`): an `R_BA_16_PCREL`
+  relocation to a symbol in the vendor simulator startup object
+  (`crt0.o`) doesn't fit. The other seven builds pass. It looks like a branch
+  range problem in that link rather than code generation, but it is still
+  open.
+- **`pr61636-2.C`** is the only C++ test that fails at run time, with both
+  GCC 15.3 and 16.2. It expects an empty closure to have the host's size, but
+  BA2 rounds every structure up to at least four bytes. With that minimum
+  lowered, it passes. This is a test assumption, not a code generation bug.
+- The C++ failures new with GCC 16 all fail to compile: they need hosted
+  library headers the freestanding libstdc++ lacks (`<vector>`,
+  `std::make_unique`), C++26 reflection (`<meta>`), or a particular warning.
+- The remaining failures fail with GCC 15.3 too.
 
-All 20 bounded linker cases pass with the correction. The original linker
-fails five merged-local negative-addend cases. Controls cover section and
-global symbols, duplicate/suffix merging across two objects, reversed input
-order, nonzero offsets, alternate image bases and 32-bit arithmetic. Object
-inputs are shared between linkers; expected values use final symbol addresses
-and host integer arithmetic. The small model is an additional execution check,
-not an independent silicon oracle.
+The other groups of the GCC test suite haven't run.
 
-The patched linker builds from its verified archive with host GCC 15. Its
-installation, overlay and vendor-attachment checks pass, including removal of
-the temporary overlay without breaking installed tools. Freshly configured and
-rebuilt GCC drivers and collect2 select that installed linker by default.
-The unchanged target frontends and runtimes pass five ordinary-driver controls,
-including the original failing object and native/LTO C and C++20 programs.
-No linker-selection override is needed.
+### Focused checks
 
-Both frozen firmware boards then rebuilt in native and application-LTO modes
-with those drivers and the repaired linker. Every post-link guard and the
-2,048-byte reserve passed. All four ELF files and raw binaries are byte-identical
-to their original GCC 15 fixtures, with the same sizes in the table above.
-The source, target frontend and runtime component hashes remained unchanged.
-This is comparison with the earlier modern-compiler fixtures, not legacy
-protected-prefix byte identity or silicon qualification.
+With the toolchain at the current commit, the ten callback programs, both
+variants of the C++ runtime services program, and the missing atomics helper
+check pass (see [`tests/`](tests)). The original merged string section
+reproducer, `20030928-1.c`, passes in all eight ways of building it.
 
-## Later compiler and runtime controls
+The data layouts of the SDK's public types match the vendor compiler across 521
+SDK headers compared as C and 520 as C++.
 
-The full compiler-test baseline completed eight C/C++/stack-alignment source
-groups with 29,492 actual simulator invocations. Historical component outcomes
-are 71,509 PASS, 68 FAIL, 125 UNRESOLVED, 1,890 UNSUPPORTED and 131 XFAIL.
-Explicit old-C source-group replacement removes one partial compilation PASS,
-producing 71,508 consolidated PASS rows. These are outcome rows, not program
-counts, and the retained failures are not relabelled by later controls.
+### Hardware
 
-Old C selected 1,337 primary candidates, of which 1,331 produced outcomes and six
-were excluded by original versioned `.x` scripts. New C selected 1,809 candidates,
-with 1,808 outcome-bearing sources and one original `.x` exclusion. Earlier
-250-million-step and later 750-million-step C budgets remain separate, with
-180-second leased execution limits. Unsupported tests, expected failures, hosted
-filesystem/signal requirements and invalid target source preconditions remain
-distinct from compiler or instruction failures.
+A JN5169 Zigbee sensor firmware, for battery powered contact and motion
+sensors, is built with this compiler, with application LTO and every feature
+enabled. On bench boards it booted, slept and woke with retained memory, passed
+its cryptographic known answer tests and applied authenticated delta updates.
+It has run on deployed devices since late November 2026. That firmware is one
+program: it exercises the code paths it uses, not the whole compiler.
 
-A finite defined trampoline control exposed the inherited hidden-r15 hazard with
-both old and modern compilers in the software model. Separate finite controls
-on a JN5169 also returned the wrong result for both compilers, with normal helper
-completion and correct inputs. This bounded evidence concerns that callback
-shape, not the full software campaign or firmware behavior. The caller mitigation
-passes ten focused software programs with C/C++ slim LTO, register/stack/variadic
-arguments, wide returns, exception unwinding and genuine ordinary old/new object
-calls. Independent RTL/disassembly/CFI review confirms r15 saves/restores and
-call-site unwind information. Otherwise-r15-unused indirect callers grow by
-14 bytes each, with unchanged maximum CFA offset; direct and ABI1 controls stay
-unchanged. Asynchronous epilogue unwinding is outside these controls.
+## GCC 15.3
 
-The fresh combined compiler passes ten atomic capability/option-precedence cases,
-eight matching-version slim-LTO links, eight exact bidirectional 15.1/15.2
-rejections and two native C/C++ links. The JN default advertises no word CAS,
-reports integer/pointer lock-free level 1 and false always-lock-free constants,
-and emits no optional CAS/add instructions. The runtime missing-provider control
-fails specifically for the real word RMW helpers, with ordinary CRT/libraries
-present. Fourteen fresh runtime archive/CRT files contain native code, no optional
-CAS/add instructions, no LTO sections and no atomic/sync helper symbol references.
+### Static checks
 
-A separate final-compiler regression regenerated eight fixed Csmith seeds with
-unchanged portable-aligned options. All sources and ILP32 host O0/O2 checksum
-oracles match the original baseline. All 96 old/new × O0/Os/O2 × native/slim-LTO
-comparisons pass. The 859 installed compiler/runtime components are unchanged
-before and after this bounded regression.
+- Data layouts match the vendor GCC 4.7.4 byte for byte, for generic probes
+  and for the SDK's own structures: short enums, packed fields, bitfields, and
+  `double` and `long double` under `-msingle-float`.
+- All twelve combinations of vendor and new objects, as caller and callee, link
+  at `-O0`, `-Os` and `-O2`. Their assembly agrees on arguments in r3 to r8,
+  results in r3 and r4, arguments split between registers and stack, variadic
+  save areas, structure returns and `stackstruct`.
+- Arithmetic, software floating point conversions, packed and volatile access
+  and dynamic stack frames assemble with the vendor assembler and use no
+  register or instruction the JN51xx configuration lacks.
 
-The new finite runtime-service fixture covers terminate/new_handler registration,
-once-only static initialization, and exception_ptr capture/copy/rethrow/destruction.
-Native passes. Its first slim-LTO link exposed the second BFD defect and trapped
-in the unwinder; the valid saved assembly and pre-link object remain retained.
-Relinking that unchanged saved-LTRANS native object with the EH-corrected linker
-exits successfully, as does the unchanged native counterpart. The same exact
-source also passes slim LTO under the earlier compiler/configuration.
+### Firmware builds
 
-Final ordinary-driver C and C++ native/slim-LTO programs all exit zero, and both
-native/slim-LTO runtime-service variants exit zero on the published software
-model in compiler profile. Verbose frontend identities match the preserved
-compiler, and the default linker resolves to the owned EH-corrected executable
-without linker-selection overrides.
+The sensor firmware above built for both boards, with and without application
+LTO, with every feature enabled, and passed all of its own link checks: startup
+code, stack and RAM budgets, the protected boot prefix, and a 2,048 byte flash
+reserve. Application LTO saved about 6 KB per image.
 
-All four final frozen firmware builds pass the existing runtime/startup,
-scheduler ownership, RAM/stack, protected-prefix linkage and 2,048-byte reserve
-guards. Source base `54b6606a11bfa8af50d4fcb3f1630f866550540e`, its reviewed
-integration, SDK, ETL, feature settings, version/date and public test key remain
-unchanged. All 1,667 source inventory entries match the earlier fixtures, and
-all 862 installed prefix inventory entries remain unchanged after the builds.
+### The merged string section linker bug
 
-| Board | Application LTO | Body bytes | Free bytes |
-| --- | --- | ---: | ---: |
-| contact | Off | 252,896 | 7,552 |
-| pir | Off | 256,144 | 4,304 |
-| contact | On | 246,896 | 13,552 |
-| pir | On | 249,696 | 10,752 |
+A GCC test, `gcc.c-torture/execute/20030928-1.c`, failed to link with both the
+vendor compiler and the new one. The cause was the vendor linker's relaxation
+of merged string sections (see the README). With the patched linker, the same
+objects link and run correctly.
 
-Vendor disassembly finds zero optional CAS/AADD instructions in the four final
-linked instruction sections. Compared with the earlier modern fixtures, native
-images are 16 bytes smaller and LTO images are 32 bytes larger. These builds
-include the later compiler/runtime corrections and have separate hashes; the
-byte-identity result for the earlier linker-only stage remains historical.
-No firmware boot or deployment is claimed by these build checks.
+`check-merge-relax.py` has 20 cases: the original linker fails five, the
+patched one fails none. The cases cover section, local and global symbols,
+strings merged across two objects, reversed input order, nonzero offsets and
+other image bases. The expected values come from the final symbol addresses
+computed on the host.
 
-## Remaining execution qualification
+After the fix, the firmware images rebuilt byte for byte identical to the ones
+from before it.
 
-Selected mixed-object, arithmetic/runtime, preserved-register, stack-alignment
-and callback controls have executed in the software model as recorded above.
-The bounded physical helper observations cover only their specific instruction
-and callback shapes. Broader ABI/instruction coverage, interrupts, radio/SDK
-calls, retained sleep, protected-prefix behavior and update compatibility still
-require bench qualification. These results support a development compiler and
-complete firmware builds; they do not establish deployment readiness.
+### GCC test suite
+
+The same four groups of the GCC test suite ran with GCC 15.3, and with the
+vendor GCC 4.7.4 for comparison, in 29,492 simulator runs in all. GCC 15.3's
+results:
+
+| Group | PASS | FAIL | UNRESOLVED |
+| --- | ---: | ---: | ---: |
+| C execute | 26,410 | 20 | 12 |
+| C++ execute | 7,501 | 17 | 25 |
+| C++ torture | 9,792 | 22 | 50 |
+| C++ stack alignment | 148 | 0 | 0 |
+
+GCC 15's test suite is smaller than GCC 16's, so the counts don't compare
+directly.
+
+### Callbacks through nested functions
+
+A small program that keeps values live across a call through a trampoline
+returned the wrong result with both the vendor compiler and the new one, in
+the simulator and on a JN5169. With the fix, the ten programs built from
+[`tests/callbacks`](tests/callbacks) pass. A review of the RTL, disassembly and
+CFI confirmed the r15 save and restore and the unwind information at each
+call. Indirect callers that didn't use r15 before grow by 14 bytes each; direct
+calls and ABI 1 are unchanged.
+
+### Atomics and LTO versions
+
+The atomics and LTO version checks pass: ten atomics cases, eight slim LTO
+links with matching versions, eight rejected links across versions, and two
+native links. With the JN51xx default, the compiler emits no compare and swap
+or atomic add, and a program that needs word atomics fails to link on the
+missing helpers. None of the fourteen runtime archives and startup objects
+contains either instruction, LTO data, or a reference to an atomic helper.
+
+### Random programs
+
+Eight fixed Csmith programs were built 96 ways: by two compilers, at `-O0`,
+`-Os` and `-O2`, as native code and with slim LTO. Every build printed the same
+checksum as the program built for the host.
+
+### The exception frame linker bug
+
+The first slim LTO build of `runtime-services.C` crashed in the unwinder. The
+vendor linker had overwritten part of `.eh_frame` (see the README). Relinking
+the same object with the patched linker fixed it, and both variants now pass.
+
+## What is still open
+
+- Interrupts, the radio and SDK calls, retained memory across sleep, and
+  firmware updates are covered only by one firmware's bench trials and field
+  use, not by tests aimed at the compiler.
+- Atomics: the JN51xx default rests on one JN5169. Another part might have the
+  instructions.
+- A library built with the vendor compiler that calls a nested function
+  trampoline still loses its r15 value.
+- Unwinding asynchronously from inside an epilogue is untested.
+- The `va-arg-24.c` slim LTO link failure with GCC 16.2.
+- Only the JN51xx configuration is built. The generic BA2 CPUs aren't tested.
+- The simulator isn't published, so the simulator results can't be reproduced
+  from public sources yet.
