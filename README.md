@@ -206,9 +206,9 @@ and writes the result as JSON: `status` (`exit` when the program ended
 normally), `exit_code`, and `registers`, which the merged string check reads r8
 from. The callback and runtime checks use the `compiler` profile, and their
 linker script must match that profile's memory map. The simulator used for the
-results in `QUALIFICATION.md` is a BA2 port of
-[or1ksim](https://github.com/openrisc/or1ksim) that isn't published yet, so
-those runs can't be reproduced from public sources today.
+results in `QUALIFICATION.md` is [BA2 simulator](https://github.com/fakuivanai/ba2-sim),
+a BA2 port of or1ksim. Its `tools/dejagnu` runs the GCC test suite groups, and
+its README says how.
 
 `--worker-prefix` is the path of a JSON file holding a command, as a list of
 arguments ending in `--`, that wraps the compile, link and simulator steps,

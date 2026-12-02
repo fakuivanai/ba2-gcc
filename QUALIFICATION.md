@@ -4,7 +4,8 @@ What has been checked, how, and what is still open. The port was first made
 against GCC 15.3 and then moved to GCC 16.2; each version has its own section.
 
 Unless a section says otherwise, programs ran on a BA2 instruction set
-simulator (a BA2 port of or1ksim, not published yet), not on hardware.
+simulator, [BA2 simulator](https://github.com/fakuivanai/ba2-sim), not on
+hardware.
 
 Commit hashes refer to this repository's published history. Before publication,
 an internal notes file was removed from every commit; the builds named here
@@ -23,10 +24,12 @@ the plain scripts produce the same `.text` for `tests/codegen.c`.
 
 Four groups of the GCC test suite ran on the plain build of commit `61a727c`,
 with up to 750 million simulated instructions and 180 seconds per compile or
-run, in 18,218 simulator runs. The later commits up to this one leave the
-backend and linker sources unchanged. They add the Nix recipe and
-documentation, and make the installed `ar`, `nm` and `ranlib` wrappers name
-an absolute `bash` instead of `/usr/bin/env bash`.
+run, in 18,218 simulator runs, using the simulator's test runner at
+[commit 9b5ea19](https://github.com/fakuivanai/ba2-sim/tree/9b5ea1954d0b1d7a688dbbe02f99be9cbc72ddbb/tools/dejagnu).
+The later commits up to this one leave the backend and linker sources
+unchanged. They add the Nix recipe and documentation, and make the installed
+`ar`, `nm` and `ranlib` wrappers name an absolute `bash` instead of
+`/usr/bin/env bash`.
 
 | Group | PASS | FAIL | UNRESOLVED | UNSUPPORTED | XFAIL |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -188,5 +191,3 @@ the same object with the patched linker fixed it, and both variants now pass.
 - Only the JN51xx runtime is built, and only JN51xx code has been run. For the
   other BA2 CPUs, the checks only compile atomics for BA21, BA22 and BA25 and
   link bare LTO objects for BA22.
-- The simulator isn't published, so the simulator results can't be reproduced
-  from public sources yet.
