@@ -119,9 +119,9 @@ generic BA2 runtime uses a different register convention.
 
 **Inline functions in SDK headers.** The SDK headers use GNU89 `extern inline`
 with old GCC and C99 `inline` with newer GCC. Compile C as C99 or later, and
-drop `-fgnu89-inline` if your build passes it for the old compiler.
-[`integration/sdk-inline.patch`](integration/sdk-inline.patch) is an example of
-this change in a CMake project.
+drop `-fgnu89-inline` if your build passes it for the old compiler. In CMake,
+for example, pass `-fgnu89-inline` only when `CMAKE_C_COMPILER_VERSION` is
+below 5, and set `CMAKE_C_STANDARD` to 99 otherwise.
 
 **The SDK's libraries contain GCC 4.7 LTO data.** GCC 16 can't read it, but the
 libraries also carry native code, which links normally. Either link with
@@ -129,7 +129,9 @@ libraries also carry native code, which links normally. Either link with
 of the SDK archives with their `.gnu.lto_*` sections removed. The vendor
 `objcopy` needs each section named in full; it doesn't accept wildcards.
 Archives of your own that use slim LTO need the GCC 16 `ar` and `ranlib`
-wrappers (`ba-elf-gcc-ar`, `ba-elf-gcc-ranlib`) so they get a symbol index.
+wrappers (`ba-elf-gcc-ar`, `ba-elf-gcc-ranlib`) so they get a symbol index; in
+CMake, set `CMAKE_AR` and `CMAKE_RANLIB` to `CMAKE_C_COMPILER_AR` and
+`CMAKE_C_COMPILER_RANLIB`.
 
 **`__builtin_trap`** emits `b.trap 0`, the processor's trap instruction
 (section 9.5.1 of the [JN5169 data sheet](https://www.nxp.com/docs/en/data-sheet/JN5169.pdf)).
