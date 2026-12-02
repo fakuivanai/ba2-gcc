@@ -193,7 +193,7 @@ one, and the others require a new one.
 
 | Script | What it checks | Needs |
 | --- | --- | --- |
-| [`check-abi.py`](tools/check-abi.py) | Layouts against the vendor compiler, and links of mixed objects, optionally with SDK and firmware headers | Vendor toolchain |
+| [`check-abi.py`](tools/check-abi.py) | Layouts against the vendor compiler, and links of mixed objects; with `--sdk`, also the layouts of SDK types | Vendor toolchain; optionally the JN5169 SDK |
 | [`check-merge-relax.py`](tools/check-merge-relax.py) | The merged string section fix, comparing the patched linker (`--linker`) with the original (`--baseline-linker`) | Vendor toolchain, both linkers, simulator, worker command |
 | [`check-eh-frame-relax.py`](tools/check-eh-frame-relax.py) | The exception frame fix, against the original linker | Vendor assembler, original and patched linkers, worker command |
 | [`check-target-capabilities.py`](tools/check-target-capabilities.py) | Atomics defaults and options, and LTO version checks | Vendor tools, a GCC 15 build from before the atomics option |
